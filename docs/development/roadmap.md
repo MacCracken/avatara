@@ -2,12 +2,32 @@
 
 > avatara — **forward-looking only.** Shipped work lives in [CHANGELOG.md](../../CHANGELOG.md), which
 > is also where every breaking change and its consumer note is recorded, per release. Nothing on this
-> page describes what was done; everything describes what is not done yet and why.
+> page describes what was done; everything describes what is not done yet and why. Commands and rules
+> are in [CLAUDE.md](../../CLAUDE.md); which document is current is in [doc-health.md](../doc-health.md).
 
-## Planned
+**Nothing is scheduled before 3.0.0.** Everything remaining is one of: breaking and banked for 3.0.0,
+additive but unscheduled (backlog), blocked on something no code change resolves, or the one task
+below, which can be done now.
 
-**Nothing is scheduled before 3.0.0.** Everything remaining is one of: breaking and banked for 3.0.0
-(below), additive but unscheduled (backlog), or blocked on something no code change resolves.
+## Start here — write down the sources of 38 figures
+
+`inuit` (10), `lakota` (10), `haudenosaunee` (6) and `anishinaabe` (12) ship with no written record of
+where each figure comes from. This is writing up a finished check, not new research: at 2.14.5 the
+sources *were* checked directly against Boas, Rasmussen and Converse and found sound. It was never
+written down, so each pass derives it again. It needs no community engagement, which makes it the one
+sourcing item desk work can close.
+
+- **Where.** [sourcing-register.md](sourcing-register.md), in the table form it already uses: figure,
+  people, channel, own voice or not, terms class, consent status. Follow
+  [ADR-010](../architecture/adr/010-named-nation-representation.md). The register can record what is
+  public; it cannot say that a people agreed, so consent stays `never-asked`.
+- **First step.** `haudenosaunee`, the smallest. The header of `src/haudenosaunee.cyr` already names
+  its sources. Then `inuit`, `lakota`, `anishinaabe`.
+- **With it.** The register's title, its Scope paragraph and its "Gaps" section say these four are not
+  entered. Correct them as each module goes in.
+- **Done when** all 38 have a row, and a test that reads the register fails when a figure of the
+  high-protocol modules has neither a source nor an explicit "no source found". No profile in `src/`
+  carries a source, so the test has to read that file.
 
 ## Blocked — Aboriginal Australian depth
 
@@ -33,12 +53,8 @@ is the working document; this section exists only to say the gate is shut and wh
 If a community engages, the gate reopens and everything carried is revisable at their direction,
 including removal.
 
-### Also blocked, and cheaper to move
+### For whoever does the next sourcing pass
 
-- **38 figures have no written sourcing provenance** — `inuit` (10), `lakota` (10), `haudenosaunee` (6),
-  `anishinaabe` (12). Their sources *were* checked directly against Boas, Rasmussen and Converse and
-  found sound; it was never written down, so each pass re-derives it. Entering them in the sourcing
-  register needs no community engagement and is the one item in this section that desk work can close.
 - **A channel can be excellent and undiscoverable.** The best Wurundjeri account of Bunjil and Waa sits
   inside a PDF; all 51 pages of that site's sitemap mention Waa zero times. Future sourcing passes must
   check publications pages and PDFs, not only crawlable HTML.
@@ -84,6 +100,8 @@ The major bump banks the API cleanups deferred through 2.x:
 - **Per-figure opt-outs inside `shadow()` / `compose()`.** Proposed for living people and for apical
   ancestors, and refused both times: a quiet exception is exactly what ADR-010 rule 9 exists to forbid.
   The machinery applies uniformly and the consequence is documented instead.
+- **New features before a consumer asks.** The library is ahead of its users: of the consumers below,
+  only sankhya depends on it today.
 
 ## Watch items
 
@@ -96,14 +114,22 @@ The major bump banks the API cleanups deferred through 2.x:
 
 | Consumer | Status | Bridge |
 |----------|--------|--------|
-| itihas (world history) | **v2.0** (Cyrius) | `history` module — tradition to civilization/era mapping |
-| hadara (culture) | **v0.1** (Cyrius) | Ready for archetype-to-culture integration |
-| bhava (emotion/personality) | Planned | `ArchetypeProfile` to `PersonalityProfile` |
+| itihas (world history) | Ported to Cyrius (2.7.0) | `history` module — tradition to civilization/era mapping |
+| hadara (culture) | Ported to Cyrius (1.2.1) | Ready for archetype-to-culture integration |
+| bhava (emotion/personality) | Ported to Cyrius (3.1.3); bridge not started, and its manifest does not name avatara | `ArchetypeProfile` to `PersonalityProfile` |
 | joshua (NPC archetypes) | Planned | Direct `ArchetypeProfile` consumption |
 | kiran (game entities) | Planned | Via joshua |
-| agnosai (agent personalities) | Planned | Direct consumption |
 | sankhya (ancient sciences) | JSON codec in 2.17.0 ([ADR-011](../architecture/adr/011-json-profile-codec.md)) | Shared `IncarnateSage` / Vedic bridge; `MultiCalendarDate` carries the seven Saptarishi as `[name, profile]` JSON tuples through `dist/avatara-json.cyr` |
+
+agnosai is not in this table: its agents' personalities shipped in its 2.7.0 on bhava alone.
 
 > Consumers upgrading across a breaking release should read that release's entry in
 > [CHANGELOG.md](../../CHANGELOG.md), which carries the consumer note. They are not duplicated here —
 > a version-pinned note on a forward-looking page is stale the moment the next release lands.
+
+## Small corrections to make
+
+- `README.md` ("Relationship to AGNOS"), `CLAUDE.md` ("Consumers") and `docs/architecture/overview.md`
+  (the consumer box) list agnosai as a consumer. It does not use avatara.
+- `CLAUDE.md` ("Consumers") calls sankhya planned. It depends on avatara today, through
+  `dist/avatara-json.cyr`.
