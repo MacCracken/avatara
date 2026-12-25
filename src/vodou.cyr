@@ -700,7 +700,7 @@ var vodou_init_done = 0;
 
 fn all_vodou() {
     if (vodou_init_done == 0) {
-        vodou_vec = vec_new();
+        vodou_vec = _av_vec_new();
         vec_push(vodou_vec, vodou_legba());
         vec_push(vodou_vec, vodou_damballa());
         vec_push(vodou_vec, vodou_ayida());
@@ -715,6 +715,7 @@ fn all_vodou() {
         vec_push(vodou_vec, vodou_baron_kriminel());
         vec_push(vodou_vec, vodou_ogou_feray());
         vec_push(vodou_vec, vodou_marasa());
+        vodou_vec = _av_keep_profiles(vodou_vec);
         vodou_init_done = 1;
     }
     return vodou_vec;

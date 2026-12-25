@@ -1,0 +1,34 @@
+# kept_reset.tcyr -- what the library keeps outlives alloc_reset()
+#
+# Every collection's first use falls on the heap; the heap is reset and reused. Before
+# 2.17.1 the library went on reading that memory. A second reset does the same with what
+# a caller pushes onto the collections. See kept_state.cyr.
+
+include "tests/kept_state.cyr"
+
+# As much of the heap as was in use, from its start at `mark`, written over from end to end.
+fn take_back(mark) {
+    var used = alloc_used();
+    alloc_reset();
+    var mem = xalloc(used);
+    assert(mark == mem, "the heap is handed out again from the start");
+    memset(mem, 0x41, used);
+    return 0;
+}
+
+fn main() {
+    var mark = xalloc(8);
+    kept_record();
+    assert_gt(alloc_used(), 100000, "the first use drew on the heap");
+    take_back(mark);
+
+    if (kept_check() == 1) {
+        kept_push();
+        take_back(mark);
+        kept_check_pushed();
+    }
+    return assert_summary();
+}
+
+var rc = main();
+syscall(SYS_EXIT, rc);

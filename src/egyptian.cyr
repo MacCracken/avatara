@@ -564,7 +564,7 @@ var egyptian_init_done = 0;
 
 fn all_egyptian() {
     if (egyptian_init_done == 0) {
-        egyptian_vec = vec_new();
+        egyptian_vec = _av_vec_new();
         vec_push(egyptian_vec, egyptian_ra());
         vec_push(egyptian_vec, egyptian_thoth());
         vec_push(egyptian_vec, egyptian_maat());
@@ -581,6 +581,7 @@ fn all_egyptian() {
         vec_push(egyptian_vec, egyptian_nut());
         vec_push(egyptian_vec, egyptian_geb());
         vec_push(egyptian_vec, egyptian_sobek());
+        egyptian_vec = _av_keep_profiles(egyptian_vec);
         egyptian_init_done = 1;
     }
     return egyptian_vec;

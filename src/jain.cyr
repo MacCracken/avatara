@@ -1016,7 +1016,7 @@ var jain_init_done = 0;
 
 fn all_jain() {
     if (jain_init_done == 0) {
-        jain_vec = vec_new();
+        jain_vec = _av_vec_new();
         vec_push(jain_vec, jain_rishabhanatha());
         vec_push(jain_vec, jain_ajitanatha());
         vec_push(jain_vec, jain_sambhavanatha());
@@ -1041,6 +1041,7 @@ fn all_jain() {
         vec_push(jain_vec, jain_neminatha());
         vec_push(jain_vec, jain_parshvanatha());
         vec_push(jain_vec, jain_mahavira());
+        jain_vec = _av_keep_profiles(jain_vec);
         jain_init_done = 1;
     }
     return jain_vec;

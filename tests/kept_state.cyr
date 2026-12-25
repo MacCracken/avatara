@@ -1,0 +1,314 @@
+# kept_state.cyr -- checks shared by kept_scope.tcyr and kept_reset.tcyr
+#
+# The library builds each all_*() collection and the history mappings once, on first
+# use, and keeps them. A program can take back the memory that first use drew on:
+# alloc_reset() takes the whole heap, and the end of an alloc_push() scope takes what
+# the scope served. The first use comes once in a process, so each of the two has a
+# test file of its own. Both do the same:
+#
+#   1. record every collection's contents on first use (kept_record)
+#   2. take the memory back and write over all of it
+#   3. read every collection again (kept_check)
+#   4. push onto every collection (kept_push), take the memory back again, and read what
+#      the library had put there (kept_check_pushed)
+#
+# What the harness itself has to remember between the two is in static arrays.
+
+include "src/lib.cyr"
+
+var kept_fn: i64[64];       # the all_*() functions that return a vec of profiles
+var kept_fn_name: i64[64];  # their names, for the assertion text
+var kept_digest: i64[64];   # each one's contents at first use
+var kept_n = 0;
+var kept_history_digest = 0;
+
+# The collections that fill their vec, with 16 figures or 64: all_angelic, all_egyptian,
+# all_taoist and all_iching.
+var KEPT_FULL = 4;
+
+# Vecs whose room is what a vec built by pushing has.
+var kept_roomy = 0;
+
+fn kept_add(f, name) {
+    store64(&kept_fn + kept_n * 8, f);
+    store64(&kept_fn_name + kept_n * 8, name);
+    kept_n += 1;
+    return 0;
+}
+
+# Every kept collection of profiles. all_traditions() is not one: it builds a new vec
+# on each call.
+fn kept_list() {
+    kept_add(&all_kabbalah, "all_kabbalah");
+    kept_add(&all_archangels, "all_archangels");
+    kept_add(&all_angelic_orders, "all_angelic_orders");
+    kept_add(&all_angelic, "all_angelic");
+    kept_add(&all_trimurti, "all_trimurti");
+    kept_add(&all_devas, "all_devas");
+    kept_add(&all_avatars, "all_avatars");
+    kept_add(&all_hindu, "all_hindu");
+    kept_add(&all_olympians, "all_olympians");
+    kept_add(&all_norse, "all_norse");
+    kept_add(&all_egyptian, "all_egyptian");
+    kept_add(&all_bodhisattvas, "all_bodhisattvas");
+    kept_add(&all_dhyani_buddhas, "all_dhyani_buddhas");
+    kept_add(&all_buddhist, "all_buddhist");
+    kept_add(&all_mesopotamian, "all_mesopotamian");
+    kept_add(&all_celtic, "all_celtic");
+    kept_add(&all_shinto, "all_shinto");
+    kept_add(&all_aztec, "all_aztec");
+    kept_add(&all_maya, "all_maya");
+    kept_add(&all_yoruba, "all_yoruba");
+    kept_add(&all_amesha_spentas, "all_amesha_spentas");
+    kept_add(&all_zoroastrian_beings, "all_zoroastrian_beings");
+    kept_add(&all_zoroastrian, "all_zoroastrian");
+    kept_add(&all_immortals, "all_immortals");
+    kept_add(&all_taoist_deities, "all_taoist_deities");
+    kept_add(&all_taoist, "all_taoist");
+    kept_add(&all_polynesian, "all_polynesian");
+    kept_add(&all_slavic, "all_slavic");
+    kept_add(&all_jain, "all_jain");
+    kept_add(&all_sikh, "all_sikh");
+    kept_add(&all_incarnate_hindu, "all_incarnate_hindu");
+    kept_add(&all_incarnate_buddhist, "all_incarnate_buddhist");
+    kept_add(&all_incarnate_mystic, "all_incarnate_mystic");
+    kept_add(&all_incarnate_taoist, "all_incarnate_taoist");
+    kept_add(&all_incarnate_indigenous, "all_incarnate_indigenous");
+    kept_add(&all_incarnate_sage, "all_incarnate_sage");
+    kept_add(&all_incarnate, "all_incarnate");
+    kept_add(&all_finnish, "all_finnish");
+    kept_add(&all_vodou, "all_vodou");
+    kept_add(&all_solar, "all_solar");
+    kept_add(&all_canaanite, "all_canaanite");
+    kept_add(&all_etruscan, "all_etruscan");
+    kept_add(&all_tarot, "all_tarot");
+    kept_add(&all_iching, "all_iching");
+    kept_add(&all_inuit, "all_inuit");
+    kept_add(&all_lakota, "all_lakota");
+    kept_add(&all_haudenosaunee, "all_haudenosaunee");
+    kept_add(&all_anishinaabe, "all_anishinaabe");
+    kept_add(&all_aboriginal, "all_aboriginal");
+    kept_add(&all_profiles, "all_profiles");
+    return kept_n;
+}
+
+# --- contents ---------------------------------------------------------------
+
+# FNV-1a over one word, then over the bytes of a C string (NULL counts as empty).
+fn kept_mix(h, w) {
+    var i = 0;
+    while (i < 8) {
+        h = (h ^ ((w >> (i * 8)) & 0xFF)) * 0x100000001B3;
+        i += 1;
+    }
+    return h;
+}
+
+fn kept_mix_str(h, s) {
+    var n = safe_strlen(s);
+    var i = 0;
+    while (i < n) {
+        h = (h ^ load8(s + i)) * 0x100000001B3;
+        i += 1;
+    }
+    return kept_mix(h, n);
+}
+
+# The five text fields by content, the other 35 by value.
+fn kept_mix_profile(h, p) {
+    var off = 0;
+    while (off < PROF_SIZE) {
+        var w = load64(p + off);
+        if (off == PROF_NAME || off == PROF_TRADITION || off == PROF_DESC || off == PROF_SOUL
+            || off == PROF_SPIRIT_TEXT) {
+            h = kept_mix_str(h, w);
+        } else {
+            h = kept_mix(h, w);
+        }
+        off += 8;
+    }
+    return h;
+}
+
+# The strings of `v`, less the last `extra`.
+fn kept_mix_names(h, v, extra) {
+    var n = vec_len(v) - extra;
+    h = kept_mix(h, n);
+    var i = 0;
+    while (i < n) {
+        h = kept_mix_str(h, vec_get(v, i));
+        i += 1;
+    }
+    return h;
+}
+
+# --- is it still there ----------------------------------------------------------
+
+# What the reused memory is filled with, as a word.
+var KEPT_FILL = 0x4141414141414141;
+
+# 1 when pointer `p`, or the first word it leads to, is the fill: the block that held
+# it, or the block itself, was given to someone else. Asked before a length or a string
+# is trusted, so stale memory is a failed assertion and not a crash.
+fn kept_stale(p) {
+    if (p == KEPT_FILL) { return 1; }
+    return load64(p) == KEPT_FILL;
+}
+
+# The same for a list of names, whose elements can be gone while the vec is not.
+fn kept_names_stale(v) {
+    if (kept_stale(v) == 1) { return 1; }
+    return vec_get(v, 0) == KEPT_FILL;
+}
+
+# Digest of a collection of profiles, less the `extra` ones a caller pushed onto its end,
+# or 0 when any part of it is stale.
+fn kept_vec_digest(v, extra) {
+    if (kept_stale(v) == 1) { return 0; }
+    var n = vec_len(v) - extra;
+    var h = kept_mix(0xCBF29CE484222325, n);
+    var i = 0;
+    while (i < n) {
+        var p = vec_get(v, i);
+        if (kept_stale(p) == 1) { return 0; }
+        h = kept_mix_profile(h, p);
+        i += 1;
+    }
+    return h;
+}
+
+# Digest of the 41 mappings and their name lists, each less the `extra` last, or 0 as above.
+fn kept_mappings_digest(extra) {
+    var v = all_mappings();
+    if (kept_stale(v) == 1) { return 0; }
+    var n = vec_len(v) - extra;
+    var h = kept_mix(0xCBF29CE484222325, n);
+    var i = 0;
+    while (i < n) {
+        var m = vec_get(v, i);
+        if (kept_stale(m) == 1) { return 0; }
+        if (kept_names_stale(map_civs(m)) == 1 || kept_names_stale(map_eras(m)) == 1) { return 0; }
+        h = kept_mix_str(h, map_tradition(m));
+        h = kept_mix_str(h, map_primary(m));
+        h = kept_mix_names(h, map_civs(m), extra);
+        h = kept_mix_names(h, map_eras(m), extra);
+        h = kept_mix(h, map_start(m));
+        h = kept_mix(h, map_end(m));
+        h = kept_mix_str(h, map_note(m));
+        i += 1;
+    }
+    return h;
+}
+
+# --- first use, and everything again --------------------------------------------
+
+# First use of everything the library keeps.
+fn kept_record() {
+    kept_list();
+    var i = 0;
+    while (i < kept_n) {
+        store64(&kept_digest + i * 8, kept_vec_digest(fncall0(load64(&kept_fn + i * 8)), 0));
+        i += 1;
+    }
+    kept_history_digest = kept_mappings_digest(0);
+    return 0;
+}
+
+# 1 when every collection and the mappings hold what they held at first use, less the
+# `extra` elements at the end of each. An assertion for each says which does not.
+fn kept_whole(extra) {
+    var whole = 0;
+    var i = 0;
+    while (i < kept_n) {
+        var want = load64(&kept_digest + i * 8);
+        var got = kept_vec_digest(fncall0(load64(&kept_fn + i * 8)), extra);
+        var same = want != 0 && got == want;
+        assert(same, load64(&kept_fn_name + i * 8));
+        whole += same;
+        i += 1;
+    }
+    var history_same = kept_history_digest != 0 && kept_mappings_digest(extra) == kept_history_digest;
+    assert(history_same, "all_mappings");
+    return whole == kept_n && history_same;
+}
+
+# Everything again, after the memory of the first use was written over. 0 when some of it
+# is stale: what comes after reads the collections without asking.
+fn kept_check() {
+    if (kept_whole(0) == 0) { return 0; }
+
+    assert_eq(kept_n, 50, "50 collections of profiles are kept");
+    assert_eq(profile_count(), 503, "profile_count()");
+    assert_eq(mapping_count(), 41, "mapping_count()");
+
+    # Through the public API, against constructors that build the figure anew.
+    var t, p = lookup("Kether");
+    assert_eq(is_ok(t), 1, "lookup() finds a figure");
+    assert_eq(profile_eq(p, kabbalah_kether()), 1, "and it is the one its constructor builds");
+    var t2, p2 = lookup_in("Gunaikurnai", "Tidilick");
+    assert_eq(is_ok(t2), 1, "lookup_in() finds the last module's figure");
+    assert_eq(profile_eq(vec_get(all_iching(), 63), iching_hex64()), 1, "the 64th hexagram");
+    assert_eq(profile_eq(vec_get(all_angelic(), 15), angelic_angels_order()), 1, "the last angelic order");
+    assert_eq(vec_len(by_tradition("Jain")), 24, "by_tradition() counts 24 Tirthankaras");
+    assert_eq(vec_len(all_traditions()), 41, "all_traditions() finds 41");
+    var ctx = context_for_tradition("Hindu");
+    assert_eq(streq(ctx_primary(ctx), "Indus Valley"), 1, "context_for_tradition() names the civilization");
+    assert_eq(ctx_start(ctx), 0 - 1500, "and the year");
+    assert_eq(vec_len(traditions_for_civilization("Aboriginal Australia")), 3, "three peoples of one civilization");
+
+    # A collection shares its profiles with the ones it is gathered from.
+    assert_eq(vec_get(all_profiles(), 0) == vec_get(all_kabbalah(), 0), 1, "the registry shares Kether");
+    assert_eq(vec_get(all_hindu(), 0) == vec_get(all_trimurti(), 0), 1, "all_hindu() shares the Trimurti");
+    return 1;
+}
+
+# --- a caller pushes onto what the library keeps --------------------------------
+
+# Push `x` onto `v` in the open scope or on the heap: 0. A vec built by pushing has room for
+# 16 elements, then for twice as many each time, and what is kept of it has the same. One
+# that is full takes the push on the heap where it lies: 1.
+fn kept_push_one(v, x) {
+    var n = vec_len(v);
+    var room = 16;
+    while (room < n) { room *= 2; }
+    kept_roomy += vec_cap(v) == room;
+    if (n < room) {
+        vec_push(v, x);
+        return 0;
+    }
+    assert_eq(vec_push_a(fl_allocator(), v, x), 0, "a full collection takes a push");
+    return 1;
+}
+
+# One more element on every vec the library keeps.
+fn kept_push() {
+    # What was there stays, and so do the collections beside it.
+    var mine = norse_thor();
+    kept_push_one(all_kabbalah(), mine);
+    assert_eq(vec_len(all_kabbalah()), 11, "a pushed profile joins the shared vec");
+    assert_eq(vec_get(all_kabbalah(), 10) == mine, 1, "at its end");
+    assert_eq(streq(prof_name(vec_get(all_kabbalah(), 9)), "Malkuth"), 1, "after the ten Sephiroth");
+    assert_eq(profile_eq(vec_get(all_archangels(), 0), angelic_michael()), 1, "the neighbouring collection is whole");
+    assert_eq(profile_count(), 503, "and the registry does not grow");
+
+    var full = 0;
+    for (var i = 0; i < kept_n; i += 1) {
+        var v = fncall0(load64(&kept_fn + i * 8));
+        if (v != all_kabbalah()) { full += kept_push_one(v, mine); }
+    }
+    for (var j = 0; j < 41; j += 1) {
+        var m = vec_get(all_mappings(), j);
+        full += kept_push_one(map_civs(m), "pushed");
+        full += kept_push_one(map_eras(m), "pushed");
+    }
+    full += kept_push_one(all_mappings(), vec_get(all_mappings(), 0));
+    assert_eq(full, KEPT_FULL, "collections with no room to spare");
+    assert_eq(kept_roomy, kept_n + 83, "each kept vec has the room it was built with");
+    return 0;
+}
+
+# What the library had put there, after the memory the pushes drew on was written over.
+fn kept_check_pushed() {
+    assert_eq(vec_len(all_profiles()), 504, "the pushed profile is still counted");
+    return kept_whole(1);
+}

@@ -11,3 +11,11 @@ echo ""
 echo "=== JSON tests ==="
 cyrius test tests/json.tcyr
 echo "exit: $?"
+echo ""
+echo "=== kept memory tests ==="
+cyrius test tests/kept_scope.tcyr tests/kept_reset.tcyr
+echo "exit: $?"
+echo ""
+echo "=== refused allocation tests ==="
+cyrius test tests/oom.tcyr
+echo "exit: $?"

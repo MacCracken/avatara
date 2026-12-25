@@ -842,10 +842,11 @@ var trimurti_init_done = 0;
 
 fn all_trimurti() {
     if (trimurti_init_done == 0) {
-        trimurti_vec = vec_new();
+        trimurti_vec = _av_vec_new();
         vec_push(trimurti_vec, hindu_brahma());
         vec_push(trimurti_vec, hindu_vishnu());
         vec_push(trimurti_vec, hindu_shiva());
+        trimurti_vec = _av_keep_profiles(trimurti_vec);
         trimurti_init_done = 1;
     }
     return trimurti_vec;
@@ -856,7 +857,7 @@ var devas_init_done = 0;
 
 fn all_devas() {
     if (devas_init_done == 0) {
-        devas_vec = vec_new();
+        devas_vec = _av_vec_new();
         vec_push(devas_vec, hindu_indra());
         vec_push(devas_vec, hindu_saraswati());
         vec_push(devas_vec, hindu_lakshmi());
@@ -868,6 +869,7 @@ fn all_devas() {
         vec_push(devas_vec, hindu_kartikeya());
         vec_push(devas_vec, hindu_surya());
         vec_push(devas_vec, hindu_agni());
+        devas_vec = _av_keep_profiles(devas_vec);
         devas_init_done = 1;
     }
     return devas_vec;
@@ -878,7 +880,7 @@ var avatars_init_done = 0;
 
 fn all_avatars() {
     if (avatars_init_done == 0) {
-        avatars_vec = vec_new();
+        avatars_vec = _av_vec_new();
         vec_push(avatars_vec, hindu_matsya());
         vec_push(avatars_vec, hindu_kurma());
         vec_push(avatars_vec, hindu_varaha());
@@ -889,6 +891,7 @@ fn all_avatars() {
         vec_push(avatars_vec, hindu_krishna());
         vec_push(avatars_vec, hindu_buddha());
         vec_push(avatars_vec, hindu_kalki());
+        avatars_vec = _av_keep_profiles(avatars_vec);
         avatars_init_done = 1;
     }
     return avatars_vec;
@@ -899,7 +902,7 @@ var hindu_init_done = 0;
 
 fn all_hindu() {
     if (hindu_init_done == 0) {
-        hindu_vec = vec_new();
+        hindu_vec = _av_vec_new();
         var tri = all_trimurti();
         var i = 0;
         while (i < TRI_COUNT) {
@@ -918,6 +921,7 @@ fn all_hindu() {
             vec_push(hindu_vec, vec_get(ava, i));
             i = i + 1;
         }
+        hindu_vec = _av_keep_vec(hindu_vec);
         hindu_init_done = 1;
     }
     return hindu_vec;

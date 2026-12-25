@@ -460,7 +460,7 @@ var anishinaabe_init_done = 0;
 
 fn all_anishinaabe() {
     if (anishinaabe_init_done == 0) {
-        anishinaabe_vec = vec_new();
+        anishinaabe_vec = _av_vec_new();
         vec_push(anishinaabe_vec, anish_gichi_manidoo());
         vec_push(anishinaabe_vec, anish_nanabozho());
         vec_push(anishinaabe_vec, anish_nokomis());
@@ -473,6 +473,7 @@ fn all_anishinaabe() {
         vec_push(anishinaabe_vec, anish_gwayakwaadiziwin());
         vec_push(anishinaabe_vec, anish_dabaadendiziwin());
         vec_push(anishinaabe_vec, anish_debwewin());
+        anishinaabe_vec = _av_keep_profiles(anishinaabe_vec);
         anishinaabe_init_done = 1;
     }
     return anishinaabe_vec;

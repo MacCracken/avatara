@@ -472,6 +472,59 @@ fn test_malformed_types() {
     return 0;
 }
 
+# The f64 that `text` reads as in traits.warmth, as bits, or a failed assertion.
+fn t_warmth(text) {
+    var member = str_cat(str_from("\"warmth\":"), str_from(text));
+    var q = t_decode(t_replace(str_from(T_MITRA_JSON), "\"warmth\":0.25", str_cstr(member)));
+    assert(q != 0, text);
+    if (q == 0) { return 0; }
+    return Profile_warmth(q);
+}
+
+# Integers past i64, negative zero and overflow. The bits are the nearest double, computed
+# outside Cyrius.
+fn test_number_edges() {
+    assert_eq(t_warmth("9223372036854775807"), 0x43E0000000000000, "number: i64::MAX");
+    assert_eq(t_warmth("9223372036854775808"), 0x43E0000000000000, "number: i64::MAX + 1");
+    assert_eq(t_warmth("10000000000000000000"), 0x43E158E460913D00, "number: 10^19");
+    assert_eq(t_warmth("18446744073709551615"), 0x43F0000000000000, "number: u64::MAX");
+    assert_eq(t_warmth("123456789012345678901234567890"), 0x45F8EE90FF6C373E, "number: past u64");
+    assert_eq(t_warmth("-9223372036854775809"), 0xC3E0000000000000, "number: i64::MIN - 1");
+    assert_eq(t_warmth("9007199254740993"), 0x4340000000000000, "number: 2^53 + 1 rounds to even");
+    assert_eq(t_warmth("-0"), 0x8000000000000000, "number: -0 is negative zero");
+    assert_eq(t_warmth("0"), 0, "number: 0 is positive zero");
+    assert_eq(t_warmth("-1e-400"), 0x8000000000000000, "number: underflow keeps the sign");
+
+    # In a message an integer past i64 and up to u64::MAX is still an integer, printed whole.
+    # One past u64::MAX or below i64::MIN is a floating point number there.
+    var base = str_from(T_MITRA_JSON);
+    t_err(t_replace(base, "\"name\":\"Mitra\"", "\"name\":18446744073709551615"),
+        "invalid type: integer `18446744073709551615`, expected a string", "number: u64::MAX as a name");
+    t_err(t_replace(base, "\"name\":\"Mitra\"", "\"name\":9223372036854775808"),
+        "invalid type: integer `9223372036854775808`, expected a string", "number: i64::MAX + 1 as a name");
+    t_err(str_from("10000000000000000000"),
+        "invalid type: integer `10000000000000000000`, expected struct ArchetypeProfile", "number: 10^19 as a document");
+
+    # A number that overflows f64 is refused in a field the profile has, whatever the
+    # field wants, and not looked at in a key it does not have.
+    t_err(t_replace(base, "\"name\":\"Mitra\"", "\"name\":1e400"), "number out of range", "number: overflow as a name");
+    t_err(t_replace(base, "\"traits\":{", "\"traits\":-1e400,\"_\":{"), "number out of range",
+        "number: overflow as traits");
+    t_err(t_replace(base, "\"eq\":0.30000000000000004", "\"eq\":1e400"), "number out of range",
+        "number: overflow in the last emphasis");
+    var s = t_replace(base, "{\"name\"", "{\"zzz\":[1,{\"a\":1e400}],\"name\"");
+    assert_eq(profile_eq(t_decode(s), t_mitra()), 1, "number: overflow under an unknown key is ignored");
+    s = t_replace(base, "\"humor\":", "\"note\":-1e400,\"humor\":");
+    assert_eq(profile_eq(t_decode(s), t_mitra()), 1, "number: and inside traits");
+    # A tree the caller parsed without the option never holds one; built by hand it can.
+    var node = bayan_json_v_parse(t_replace(base, "\"name\":\"Mitra\",", ""));
+    bayan_json_v_obj_set(node, str_from("name"), bayan_json_v_float_new(0x7FF0000000000000));
+    t_err_node(node, "number out of range", "number: an infinity in a hand-built tree");
+
+    assert_eq(AVJ_KEEP_OUT_OF_RANGE, JSON_OPT_KEEP_OUT_OF_RANGE, "number: bayan's option, by value");
+    return 0;
+}
+
 # U+0000 and non-UTF-8 strings are refused; escapes decode.
 fn test_malformed_strings() {
     var base = str_from(T_MITRA_JSON);
@@ -635,6 +688,7 @@ fn main() {
     test_variant_names();
     test_malformed_shape();
     test_malformed_types();
+    test_number_edges();
     test_malformed_strings();
     test_error_order_and_duplicates();
     test_text_errors();
@@ -643,4 +697,4 @@ fn main() {
 }
 
 var rc = main();
-syscall(60, rc);
+syscall(SYS_EXIT, rc);

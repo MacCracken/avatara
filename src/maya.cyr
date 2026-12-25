@@ -512,7 +512,7 @@ var maya_init_done = 0;
 
 fn all_maya() {
     if (maya_init_done == 0) {
-        maya_vec = vec_new();
+        maya_vec = _av_vec_new();
         vec_push(maya_vec, maya_itzamna());
         vec_push(maya_vec, maya_kukulkan());
         vec_push(maya_vec, maya_ix_chel());
@@ -525,6 +525,7 @@ fn all_maya() {
         vec_push(maya_vec, maya_yum_kaax());
         vec_push(maya_vec, maya_ixtab());
         vec_push(maya_vec, maya_bacab());
+        maya_vec = _av_keep_profiles(maya_vec);
         maya_init_done = 1;
     }
     return maya_vec;

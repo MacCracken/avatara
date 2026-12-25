@@ -180,11 +180,12 @@ var etruscan_init_done = 0;
 
 fn all_etruscan() {
     if (etruscan_init_done == 0) {
-        etruscan_vec = vec_new();
+        etruscan_vec = _av_vec_new();
         vec_push(etruscan_vec, etruscan_tinia());
         vec_push(etruscan_vec, etruscan_uni());
         vec_push(etruscan_vec, etruscan_menrva());
         vec_push(etruscan_vec, etruscan_voltumna());
+        etruscan_vec = _av_keep_profiles(etruscan_vec);
         etruscan_init_done = 1;
     }
     return etruscan_vec;

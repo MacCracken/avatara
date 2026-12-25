@@ -63,11 +63,35 @@ fn ctx_end(c)         { return load64(c + CTX_END_YEAR); }
 fn ctx_note(c)        { return load64(c + CTX_NOTE); }
 
 # --- Helper: build a vec of strings ---
-fn svec1(a) { var v = vec_new(); vec_push(v, a); return v; }
-fn svec2(a, b) { var v = vec_new(); vec_push(v, a); vec_push(v, b); return v; }
-fn svec3(a, b, c) { var v = vec_new(); vec_push(v, a); vec_push(v, b); vec_push(v, c); return v; }
-fn svec4(a, b, c, d) { var v = vec_new(); vec_push(v, a); vec_push(v, b); vec_push(v, c); vec_push(v, d); return v; }
-fn svec5(a, b, c, d, e) { var v = vec_new(); vec_push(v, a); vec_push(v, b); vec_push(v, c); vec_push(v, d); vec_push(v, e); return v; }
+fn svec1(a) { var v = _av_vec_new(); vec_push(v, a); return v; }
+fn svec2(a, b) { var v = _av_vec_new(); vec_push(v, a); vec_push(v, b); return v; }
+fn svec3(a, b, c) { var v = _av_vec_new(); vec_push(v, a); vec_push(v, b); vec_push(v, c); return v; }
+fn svec4(a, b, c, d) {
+    var v = _av_vec_new();
+    vec_push(v, a); vec_push(v, b); vec_push(v, c); vec_push(v, d);
+    return v;
+}
+fn svec5(a, b, c, d, e) {
+    var v = _av_vec_new();
+    vec_push(v, a); vec_push(v, b); vec_push(v, c); vec_push(v, d); vec_push(v, e);
+    return v;
+}
+
+# A copy of the finished mapping table `v` that stays until the process ends, with
+# every mapping and its two name lists (src/types.cyr, "Memory for what the library
+# keeps").
+fn _av_keep_mappings(v) {
+    var out = _av_keep_vec(v);
+    var n = vec_len(out);
+    for (var i = 0; i < n; i += 1) {
+        var m = _av_keep_alloc(MAP_SIZE);
+        memcpy(m, vec_get(out, i), MAP_SIZE);
+        store64(m + MAP_CIV_NAMES, _av_keep_vec(map_civs(m)));
+        store64(m + MAP_ERA_NAMES, _av_keep_vec(map_eras(m)));
+        vec_set(out, i, m);
+    }
+    return out;
+}
 
 # --- Build all 41 mappings ---
 
@@ -76,7 +100,7 @@ var history_init_done = 0;
 
 fn all_mappings() {
     if (history_init_done == 0) {
-        history_vec = vec_new();
+        history_vec = _av_vec_new();
 
         vec_push(history_vec, history_map_new("Kabbalah", "Medieval Iberia",
             svec3("Judea", "Medieval Iberia", "Ottoman Empire"), svec2("Middle Ages", "Renaissance"),
@@ -311,6 +335,7 @@ fn all_mappings() {
             (0-2900), LIVING,
             "Not a people's tradition but a structural one: the days that do not fit the year. A 365-day count leaves five days over and a quarter-day besides, and four civilisations named the remainder rather than hiding it -- the Egyptian epagomenai (from the Old Kingdom civil calendar, c. 2900 BCE), the Maya Wayeb, the Aztec nemontemi, and the Roman bissextus of the Julian reform of 46 BCE, which survives as the leap day still in use"));
 
+        history_vec = _av_keep_mappings(history_vec);
         history_init_done = 1;
     }
     return history_vec;
@@ -357,7 +382,7 @@ fn context_for_profile(profile) {
 
 # List all tradition names that have historical mappings.
 fn mapped_traditions() {
-    var result = vec_new();
+    var result = _av_vec_new();
     var v = all_mappings();
     var n = vec_len(v);
     for (var i = 0; i < n; i += 1) {
@@ -368,7 +393,7 @@ fn mapped_traditions() {
 
 # Find all traditions associated with a given civilization name.
 fn traditions_for_civilization(civ_name) {
-    var result = vec_new();
+    var result = _av_vec_new();
     var v = all_mappings();
     var n = vec_len(v);
     for (var i = 0; i < n; i += 1) {
@@ -386,7 +411,7 @@ fn traditions_for_civilization(civ_name) {
 
 # Find all traditions active during a given year.
 fn traditions_active_at(year) {
-    var result = vec_new();
+    var result = _av_vec_new();
     var v = all_mappings();
     var n = vec_len(v);
     for (var i = 0; i < n; i += 1) {
@@ -402,7 +427,7 @@ fn traditions_active_at(year) {
 
 # Find all traditions associated with a given era name.
 fn traditions_for_era(era_name) {
-    var result = vec_new();
+    var result = _av_vec_new();
     var v = all_mappings();
     var n = vec_len(v);
     for (var i = 0; i < n; i += 1) {

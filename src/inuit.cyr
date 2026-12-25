@@ -430,7 +430,7 @@ var inuit_init_done = 0;
 
 fn all_inuit() {
     if (inuit_init_done == 0) {
-        inuit_vec = vec_new();
+        inuit_vec = _av_vec_new();
         vec_push(inuit_vec, inuit_sedna());
         vec_push(inuit_vec, inuit_nanuq());
         vec_push(inuit_vec, inuit_sila());
@@ -441,6 +441,7 @@ fn all_inuit() {
         vec_push(inuit_vec, inuit_amarok());
         vec_push(inuit_vec, inuit_tekkeitsertok());
         vec_push(inuit_vec, inuit_qailertetang());
+        inuit_vec = _av_keep_profiles(inuit_vec);
         inuit_init_done = 1;
     }
     return inuit_vec;

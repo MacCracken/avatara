@@ -1,6 +1,6 @@
 # registry.cyr -- Archetype registry: lookup, enumeration, query
 #
-# Provides access to all ~206 archetypes by name, tradition, or trait criteria.
+# Provides access to all 503 archetypes by name, tradition, or trait criteria.
 
 var registry_vec = 0;
 var registry_init_done = 0;
@@ -8,7 +8,7 @@ var registry_init_done = 0;
 # Return vec of all archetype profiles in the library.
 fn all_profiles() {
     if (registry_init_done == 0) {
-        registry_vec = vec_new();
+        registry_vec = _av_vec_new();
 
         # Kabbalah (10)
         var v = all_kabbalah();
@@ -42,7 +42,7 @@ fn all_profiles() {
         v = all_mesopotamian();
         for (var i = 0; i < vec_len(v); i += 1) { vec_push(registry_vec, vec_get(v, i)); }
 
-        # Celtic (15)
+        # Celtic (17)
         v = all_celtic();
         for (var i = 0; i < vec_len(v); i += 1) { vec_push(registry_vec, vec_get(v, i)); }
 
@@ -130,7 +130,7 @@ fn all_profiles() {
         v = all_haudenosaunee();
         for (var i = 0; i < vec_len(v); i += 1) { vec_push(registry_vec, vec_get(v, i)); }
 
-        # Anishinaabe (5 manidoog of the Great Lakes)
+        # Anishinaabe (5 manidoog of the Great Lakes + the 7 Grandfather Teachings)
         v = all_anishinaabe();
         for (var i = 0; i < vec_len(v); i += 1) { vec_push(registry_vec, vec_get(v, i)); }
 
@@ -138,6 +138,7 @@ fn all_profiles() {
         v = all_aboriginal();
         for (var i = 0; i < vec_len(v); i += 1) { vec_push(registry_vec, vec_get(v, i)); }
 
+        registry_vec = _av_keep_vec(registry_vec);
         registry_init_done = 1;
     }
     return registry_vec;
@@ -179,7 +180,7 @@ fn find_and_validate(name) {
 
 # Return vec of all profiles matching a tradition name.
 fn by_tradition(tradition) {
-    var result = vec_new();
+    var result = _av_vec_new();
     var v = all_profiles();
     var n = vec_len(v);
     for (var i = 0; i < n; i += 1) {
@@ -191,9 +192,9 @@ fn by_tradition(tradition) {
     return result;
 }
 
-# Return vec of unique tradition names (sorted).
+# Return vec of unique tradition names, in the order they first appear in all_profiles().
 fn all_traditions() {
-    var result = vec_new();
+    var result = _av_vec_new();
     var v = all_profiles();
     var n = vec_len(v);
     for (var i = 0; i < n; i += 1) {
@@ -219,7 +220,7 @@ fn profile_count() {
 # offset: e.g. PROF_COURAGE
 # min_val: f64 threshold
 fn query_min_trait(offset, min_val) {
-    var result = vec_new();
+    var result = _av_vec_new();
     if (is_f64_field_offset(offset) == 0) { return result; }
     var v = all_profiles();
     var n = vec_len(v);
@@ -234,7 +235,7 @@ fn query_min_trait(offset, min_val) {
 
 # Filter profiles by maximum trait value at a given offset.
 fn query_max_trait(offset, max_val) {
-    var result = vec_new();
+    var result = _av_vec_new();
     if (is_f64_field_offset(offset) == 0) { return result; }
     var v = all_profiles();
     var n = vec_len(v);
@@ -249,7 +250,7 @@ fn query_max_trait(offset, max_val) {
 
 # Filter profiles by breath affinity.
 fn query_breath(breath) {
-    var result = vec_new();
+    var result = _av_vec_new();
     var v = all_profiles();
     var n = vec_len(v);
     for (var i = 0; i < n; i += 1) {
@@ -261,7 +262,7 @@ fn query_breath(breath) {
 
 # Filter profiles by growth direction.
 fn query_growth(growth) {
-    var result = vec_new();
+    var result = _av_vec_new();
     var v = all_profiles();
     var n = vec_len(v);
     for (var i = 0; i < n; i += 1) {
@@ -273,7 +274,7 @@ fn query_growth(growth) {
 
 # Filter profiles by element.
 fn query_element(elem) {
-    var result = vec_new();
+    var result = _av_vec_new();
     var v = all_profiles();
     var n = vec_len(v);
     for (var i = 0; i < n; i += 1) {
@@ -285,7 +286,7 @@ fn query_element(elem) {
 
 # Filter profiles by polarity.
 fn query_polarity(pol) {
-    var result = vec_new();
+    var result = _av_vec_new();
     var v = all_profiles();
     var n = vec_len(v);
     for (var i = 0; i < n; i += 1) {
@@ -297,7 +298,7 @@ fn query_polarity(pol) {
 
 # Filter profiles by cosmic tier.
 fn query_tier(tier) {
-    var result = vec_new();
+    var result = _av_vec_new();
     var v = all_profiles();
     var n = vec_len(v);
     for (var i = 0; i < n; i += 1) {
@@ -309,7 +310,7 @@ fn query_tier(tier) {
 
 # Filter profiles by primary domain.
 fn query_domain(domain) {
-    var result = vec_new();
+    var result = _av_vec_new();
     var v = all_profiles();
     var n = vec_len(v);
     for (var i = 0; i < n; i += 1) {
@@ -344,7 +345,7 @@ fn query_count_min_trait(offset, min_val) {
 
 # Filter a vec by tradition (for chaining).
 fn filter_tradition(src, tradition) {
-    var result = vec_new();
+    var result = _av_vec_new();
     var n = vec_len(src);
     for (var i = 0; i < n; i += 1) {
         var p = vec_get(src, i);
@@ -360,7 +361,7 @@ fn filter_tradition(src, tradition) {
 # Filter profiles whose tradition is in the given vec of tradition names.
 # Shared implementation for the history-based queries below.
 fn query_by_traditions(trads) {
-    var result = vec_new();
+    var result = _av_vec_new();
     var v = all_profiles();
     var n = vec_len(v);
     for (var i = 0; i < n; i += 1) {
@@ -392,7 +393,7 @@ fn query_active_at(year) {
 
 # Filter a vec by minimum trait (for chaining).
 fn filter_min_trait(src, offset, min_val) {
-    var result = vec_new();
+    var result = _av_vec_new();
     if (is_f64_field_offset(offset) == 0) { return result; }
     var n = vec_len(src);
     for (var i = 0; i < n; i += 1) {

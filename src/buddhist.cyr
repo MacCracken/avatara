@@ -500,7 +500,7 @@ var bodhisattva_init_done = 0;
 
 fn all_bodhisattvas() {
     if (bodhisattva_init_done == 0) {
-        bodhisattva_vec = vec_new();
+        bodhisattva_vec = _av_vec_new();
         vec_push(bodhisattva_vec, buddhist_avalokiteshvara());
         vec_push(bodhisattva_vec, buddhist_manjushri());
         vec_push(bodhisattva_vec, buddhist_vajrapani());
@@ -508,6 +508,7 @@ fn all_bodhisattvas() {
         vec_push(bodhisattva_vec, buddhist_samantabhadra());
         vec_push(bodhisattva_vec, buddhist_tara());
         vec_push(bodhisattva_vec, buddhist_maitreya());
+        bodhisattva_vec = _av_keep_profiles(bodhisattva_vec);
         bodhisattva_init_done = 1;
     }
     return bodhisattva_vec;
@@ -518,12 +519,13 @@ var dhyani_init_done = 0;
 
 fn all_dhyani_buddhas() {
     if (dhyani_init_done == 0) {
-        dhyani_vec = vec_new();
+        dhyani_vec = _av_vec_new();
         vec_push(dhyani_vec, buddhist_vairochana());
         vec_push(dhyani_vec, buddhist_akshobhya());
         vec_push(dhyani_vec, buddhist_ratnasambhava());
         vec_push(dhyani_vec, buddhist_amitabha());
         vec_push(dhyani_vec, buddhist_amoghasiddhi());
+        dhyani_vec = _av_keep_profiles(dhyani_vec);
         dhyani_init_done = 1;
     }
     return dhyani_vec;
@@ -534,7 +536,7 @@ var buddhist_init_done = 0;
 
 fn all_buddhist() {
     if (buddhist_init_done == 0) {
-        buddhist_vec = vec_new();
+        buddhist_vec = _av_vec_new();
         var bodhi = all_bodhisattvas();
         var i = 0;
         while (i < BODHI_COUNT) {
@@ -547,6 +549,7 @@ fn all_buddhist() {
             vec_push(buddhist_vec, vec_get(dhyani, i));
             i = i + 1;
         }
+        buddhist_vec = _av_keep_vec(buddhist_vec);
         buddhist_init_done = 1;
     }
     return buddhist_vec;

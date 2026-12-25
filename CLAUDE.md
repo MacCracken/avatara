@@ -6,12 +6,12 @@
 
 - **Language**: Cyrius (ported from Rust in v2.0)
 - **License**: GPL-3.0-only
-- **Version**: SemVer 2.17.0
-- **Compiler**: cyrius >= 6.7.18 (pinned in `cyrius.cyml` `[package].cyrius`)
+- **Version**: SemVer 2.17.1
+- **Compiler**: cyrius >= 6.7.24 (pinned in `cyrius.cyml` `[package].cyrius`)
 
 ## Consumers
 
-bhava (emotion/personality — post-v2.0 archetype overlay), joshua (NPC divine archetypes), kiran (game entities), agnosai (agent personalities with theological depth), hadara (archetype-to-culture context — ready for integration), sankhya (ancient sciences — planned; shared IncarnateSage/Vedic bridge)
+bhava (emotion/personality — post-v2.0 archetype overlay), joshua (NPC divine archetypes), kiran (game entities), hadara (archetype-to-culture context — ready for integration), sankhya (ancient sciences — the one consumer that depends on avatara today, through `dist/avatara-json.cyr`; shared IncarnateSage/Vedic bridge)
 
 ## Architecture
 
@@ -61,7 +61,9 @@ bhava (emotion/personality — post-v2.0 archetype overlay), joshua (NPC divine 
 - `src/logging.cyr` — sakshi logging init
 - `src/json.cyr` — ArchetypeProfile JSON in the Rust 1.0.1 serde shape plus `domain` last (ADR-011): `profile_to_json(p)` / `profile_to_json_into(sb, p)`, `profile_from_json(node)` (a bayan value-tree node) and `profile_from_json_text(buf, len)`, returning `Ok(profile)` / `Err(Str msg)` in serde's wording. **Not in `src/lib.cyr` or `dist/avatara.cyr`** — only in `[lib.json]` → `dist/avatara-json.cyr`, the one bundle that calls bayan. Private names are `_avj_*` / `AVJ_*` (varna's json.cyr owns `_json_*`)
 - `tests/avatara.tcyr` — integration test suite (368 assertions)
-- `tests/json.tcyr` — JSON suite (146 assertions): all 503 profiles round-trip byte-identical, every variant name, every Err message (checked against serde_json 1.0 on the Rust types)
+- `tests/json.tcyr` — JSON suite (176 assertions): all 503 profiles round-trip byte-identical, every variant name, every Err message (checked against serde_json 1.0 on the Rust types), integers past i64, `-0` and f64 overflow
+- `tests/kept_scope.tcyr` / `tests/kept_reset.tcyr` — 134 and 132 assertions over `tests/kept_state.cyr`: every `all_*()` collection and the history mappings stay whole after the memory of their first use is taken back, by the end of an `alloc_push()` scope and by `alloc_reset()`, and once more after a caller has pushed onto each of them
+- `tests/oom.tcyr` — 25 assertions: every allocation is refused in turn, each in a child process, which has to end in avatara's abort (134), the stdlib's (1), or an `Err` from the JSON reader
 - `tests/avatara.bcyr` — benchmarks (65; tier 8 is JSON)
 - `programs/traditions.cyr` — example: explore archetypes
 - `programs/compose.cyr` — example: blend traditions
@@ -72,7 +74,8 @@ All values are i64. f64 trait/emphasis weights stored as IEEE 754 bit patterns. 
 
 - `ArchetypeProfile` — a native `#derive(accessors)` `struct Profile` (`src/types.cyr`), 40 i64 fields = 320 bytes (incl. `domain` at offset 312). The compiler-generated `Profile_<field>(p)` / `Profile_set_<field>(p, v)` are canonical; constructors set fields via `Profile_set_*`. The `prof_*` accessors are thin consumer-facing shims that delegate to `Profile_*`. The `ProfLayout` offset enum is retained for the loop-based code (compose/affinity/error iterate offset ranges) and the layout-assertion test.
 - `profile_new()` — allocates with defaults (traits=0.5, emphasis=0.5, breath=LATE_EXHALE, growth=DIFFERENTIATE)
-- All heap allocation routes through `xalloc(n)` (`src/types.cyr`) — checked alloc that aborts on OOM (CWE-690 guard; abort-on-OOM policy, see ADR-009). Use `xalloc`, not raw `alloc`, for new profile/struct allocations.
+- **No allocation is taken unchecked** (CWE-690 guard; abort-on-OOM policy, see ADR-009). `xalloc(n)` (`src/types.cyr`) for profiles, structs and buffers on the ordinary heap, not raw `alloc`; `_av_vec_new()` for a vec there, not raw `vec_new()`; the `_av_keep_*` functions below for what a global keeps. Each aborts on OOM with status 134.
+- **What a global keeps between calls goes through `_av_keep_profiles` / `_av_keep_vec` / `_av_keep_alloc` (`src/types.cyr`)**, which put it on the freelist heap. `alloc_reset()` takes the ordinary heap back, and `alloc_push()` (cyrius 6.7.19) routes avatara's allocations into a scope the caller reuses, so a pointer kept from either dangles. Every `all_*()` collection did until 2.17.1. `_av_keep_vec` keeps the vec's spare room too: a consumer can push onto a shared collection, and `vec_push()` moves a full one onto the consumer's heap or scope. `vec_push_a(fl_allocator(), v, p)` does not.
 - **All reads of a profile string go through `safe_strlen` / `safe_streq` (`src/types.cyr`), never raw `strlen`/`streq`** — a mandatory convention, like `xalloc`. `profile_new()` leaves all five string fields NULL and `validate_profile()` checks field ranges rather than string presence, so a profile the validator returns `Ok` for can carry NULL strings. Seven public functions segfaulted on exactly that until 2.14.3 (CWE-476). `safe_streq(0, 0)` is deliberately **false**: two profiles with unset names are not the same archetype. Only string literals may call the raw primitives.
 - Each tradition module: entity functions (e.g. `kabbalah_kether()`) + lazy-init `all_*()` collection + `*_count()`
 - Registry: `all_profiles()`, `by_tradition()`, `query_*()` filters; `lookup(name)` / `lookup_in(tradition, name)` return `Result` (`Ok(profile)` / `Err(ERR_UNKNOWN_ARCHETYPE)`); `find_and_validate(name)` chains lookup + validate via `?`

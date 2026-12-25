@@ -16,8 +16,10 @@ package-version bump.
 ```bash
 git clone https://github.com/MacCracken/avatara.git
 cd avatara
-curl -sSf https://raw.githubusercontent.com/MacCracken/cyrius/main/scripts/install.sh | \
-  CYRIUS_VERSION="$(grep '^cyrius = ' cyrius.cyml | head -1 | sed 's/cyrius = "\(.*\)"/\1/')" sh
+curl -sSf -o /tmp/install-cyrius.sh \
+  https://raw.githubusercontent.com/MacCracken/cyrius/main/scripts/install.sh
+CYRIUS_VERSION="$(grep '^cyrius = ' cyrius.cyml | head -1 | sed 's/cyrius = "\(.*\)"/\1/')" \
+  sh /tmp/install-cyrius.sh
 export PATH="$HOME/.cyrius/bin:$PATH"
 ```
 
@@ -35,11 +37,13 @@ cyrius deps
 mkdir -p build
 CYRIUS_DCE=1 cyrius build src/main.cyr build/avatara
 ./build/avatara
-cyrius test tests/avatara.tcyr
+cyrius test tests/avatara.tcyr tests/json.tcyr tests/kept_scope.tcyr tests/kept_reset.tcyr tests/oom.tcyr
 ```
 
 `./build/avatara` is a smoke test: it prints the archetype and tradition totals and `all systems
-nominal`. `cyrius test` runs the integration suite and must end `0 failed`.
+nominal`. `cyrius test` runs the integration suite, the JSON suite, the two suites that take back
+the memory of the library's first use (`tests/kept_state.cyr`), and the one that refuses every
+allocation in turn (`tests/oom.tcyr`). It must end `0 failed`.
 
 ## The Gates
 
@@ -52,7 +56,7 @@ local run is a green CI run.
 | Lint | loop below | zero non-cosmetic `warn` lines in `src/*.cyr` and `programs/*.cyr` |
 | Build | `CYRIUS_DCE=1 cyrius build src/main.cyr build/avatara` | the library compiles; output is an ELF |
 | Examples | `CYRIUS_DCE=1 cyrius build programs/traditions.cyr build/traditions` and the same for `programs/compose.cyr` | **both** examples compile (see [Adding a Tradition](#adding-a-new-tradition)) |
-| Tests | `cyrius test tests/avatara.tcyr tests/json.tcyr` | the integration and JSON suites both end `0 failed` |
+| Tests | `cyrius test tests/avatara.tcyr tests/json.tcyr tests/kept_scope.tcyr tests/kept_reset.tcyr tests/oom.tcyr` | all five suites end `0 failed` |
 | Benchmarks | `CYRIUS_DCE=1 cyrius build tests/avatara.bcyr build/bench && ./build/bench` | the bench suite builds, runs to completion and exits 0 |
 | Dist bundles | `cyrius distlib --check --no-default-features` | `dist/avatara.cyr` and `dist/avatara-json.cyr` (and their `.deps`) match `src/`; `dist/avatara.cyr` names no `bayan_` symbol |
 | Docs | required files present; `VERSION` == `cyrius.cyml`; `VERSION` appears in `CHANGELOG.md` | version consistency |
@@ -83,21 +87,18 @@ reports both bundles STALE. CI also fails if `dist/avatara.cyr` ever names a `ba
 ### What is *not* a gate
 
 - **`cyrius audit`** — do not use it as a pre-PR check. It currently exits non-zero on this repo and
-  none of its complaints correspond to a project rule: it fails the `fmt` stage on two files, counts
-  the ~1580 cosmetic line-length lint warnings the real gate filters out, and reports undocumented
-  public functions against a doc-coverage standard this project does not adopt. Its test and bench
-  stages do pass. See [`docs/doc-health.md`](docs/doc-health.md).
-- **`cyrius fmt --check`** — not enforced. `src/affinity.cyr`, `src/history.cyr` and
-  `tests/avatara.tcyr` do not match canonical continuation indentation today. Do not reformat them as
-  a drive-by; it produces a large diff with no reviewable content.
+  neither of its complaints corresponds to a project rule: it counts the ~1460 cosmetic line-length
+  lint warnings the real gate filters out, and reports undocumented public functions against a
+  doc-coverage standard this project does not adopt. Its fmt, test and bench stages do pass. See
+  [`docs/doc-health.md`](docs/doc-health.md).
+- **`cyrius fmt --check`** — not enforced, though every file passes it under the current pin.
 - **`cyrius doc --check`** — not enforced. Module and function comments are expected, but the coverage
   tool is not a gate.
 - **`cyrius check`** — useful while iterating, but note it defaults to standalone and will report
   `undefined function 'sakshi_set_level'` on any root that includes `src/logging.cyr`. Use
   `cyrius check --with-deps <root>` for a meaningful answer.
 - **`cyrius vet <root>`** — not a gate, but a useful audit of the include graph. Run from the repo
-  root it reports `43 deps, 0 untrusted, 1 missing`; the one "missing" is the root file itself,
-  which vet resolves relative to the parent directory. Not a defect.
+  root, `cyrius vet src/main.cyr` reports `42 deps, 0 untrusted, 0 missing`.
 
 ## Code Guidelines
 
@@ -135,8 +136,16 @@ own supersession. The intent behind those rules survives in Cyrius form:
   and are what constructors call. The `prof_*` functions are thin consumer-facing shims. The
   `ProfLayout` offset enum is retained for the loop-based code (compose, affinity, error) and for the
   layout-assertion test — keep the two in step.
-- **Allocate through `xalloc(n)`, never raw `alloc`.** `xalloc` is the checked allocator that aborts on
-  OOM ([ADR-009](docs/architecture/adr/009-checked-allocation-policy.md), CWE-690).
+- **Allocate through `xalloc(n)`, never raw `alloc`, and make a vec with `_av_vec_new()`, never
+  `vec_new()`.** Both are the checked form that aborts on OOM
+  ([ADR-009](docs/architecture/adr/009-checked-allocation-policy.md), CWE-690). `alloc` and `vec_new`
+  answer 0, and the next store goes there. A function that allocates is called from one of the parts of
+  `tests/oom.tcyr`, which refuses each request in turn.
+- **What a global keeps between calls does not stay where those two put it.** A caller can take the
+  ordinary heap back with `alloc_reset()`, or route avatara's allocations into a scope of its own with
+  `alloc_push()`. An `all_*()` collection therefore ends with `X_vec = _av_keep_profiles(X_vec);` just
+  before it sets `X_init_done`, or with `_av_keep_vec` when it is gathered from other collections
+  (`src/types.cyr`). `tests/kept_state.cyr` fails when that line is missing.
 
 ### Content
 
@@ -156,8 +165,9 @@ module must be added to **all six roots** or the build breaks. Full checklist:
 
 1. **`src/<tradition>.cyr`** — the module. Follow `src/canaanite.cyr` for a short, clean example:
    a `enum` of entity indices ending in `_COUNT`, one `fn <tradition>_<entity>()` per figure building a
-   profile via `profile_new()` + `Profile_set_*`, then a lazy-init `all_<tradition>()` collection and
-   `<tradition>_count()`. Open with a header comment naming the sources.
+   profile via `profile_new()` + `Profile_set_*`, then a lazy-init `all_<tradition>()` collection, kept
+   with `_av_keep_profiles` ([Types and memory](#types-and-memory)), and `<tradition>_count()`. Open with
+   a header comment naming the sources.
 
 2. **The six include roots** — add `include "src/<tradition>.cyr"` to each, in dependency order (after
    anything it references, before `compose`/`registry`):
@@ -178,7 +188,8 @@ module must be added to **all six roots** or the build breaks. Full checklist:
 3. **`cyrius.cyml` `[lib].modules` and `[lib.json].modules`**: add `"src/<tradition>.cyr"` to both, in
    the same order as `src/lib.cyr`. `cyrius distlib` reads them. If you miss `[lib]`, the bundle ships
    without your module. If you miss `[lib.json]`, the JSON bundle does, and distlib only warns; CI
-   fails on that warning. (`tests/json.tcyr` includes `src/lib.cyr`, so it is not another root.)
+   fails on that warning. (`tests/json.tcyr` and `tests/kept_state.cyr` include `src/lib.cyr`, so they
+   are not further roots.)
 
 4. **`src/registry.cyr`** — add an `all_<tradition>()` block to `all_profiles()`.
 
@@ -187,8 +198,10 @@ module must be added to **all six roots** or the build breaks. Full checklist:
    carried with no history context fails, as does a mapping naming a tradition with no profiles.
 
 6. **Count assertions** — `tests/avatara.tcyr` asserts `profile_count()`, `mapping_count()` and a
-   per-tradition `<tradition>_count()`. Update all three. If you add a benchmark, `tests/avatara.bcyr`
-   states the bench total in a comment and a `println` — keep them in step.
+   per-tradition `<tradition>_count()`. Update all three. `tests/kept_state.cyr` lists every collection
+   (`kept_list`) and asserts how many there are, with the profile and mapping counts. If you add a
+   benchmark, `tests/avatara.bcyr` states the bench total in a comment and a `println` — keep them in
+   step.
 
 7. **Docs** — `CLAUDE.md` (module list and counts), `README.md` (count line and tradition table),
    `docs/architecture/overview.md` (module list and the diagram's counts), `CHANGELOG.md`, and

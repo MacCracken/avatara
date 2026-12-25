@@ -601,7 +601,7 @@ var finnish_init_done = 0;
 
 fn all_finnish() {
     if (finnish_init_done == 0) {
-        finnish_vec = vec_new();
+        finnish_vec = _av_vec_new();
         vec_push(finnish_vec, finnish_vainamoinen());
         vec_push(finnish_vec, finnish_ilmarinen());
         vec_push(finnish_vec, finnish_lemminkainen());
@@ -616,6 +616,7 @@ fn all_finnish() {
         vec_push(finnish_vec, finnish_tuoni());
         vec_push(finnish_vec, finnish_loviatar());
         vec_push(finnish_vec, finnish_madderakka());
+        finnish_vec = _av_keep_profiles(finnish_vec);
         finnish_init_done = 1;
     }
     return finnish_vec;

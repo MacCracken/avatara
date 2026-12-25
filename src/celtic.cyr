@@ -720,7 +720,7 @@ var celtic_init_done = 0;
 
 fn all_celtic() {
     if (celtic_init_done == 0) {
-        celtic_vec = vec_new();
+        celtic_vec = _av_vec_new();
         vec_push(celtic_vec, celtic_lugh());
         vec_push(celtic_vec, celtic_brigid());
         vec_push(celtic_vec, celtic_dagda());
@@ -738,6 +738,7 @@ fn all_celtic() {
         vec_push(celtic_vec, celtic_epona());
         vec_push(celtic_vec, celtic_miach());
         vec_push(celtic_vec, celtic_airmed());
+        celtic_vec = _av_keep_profiles(celtic_vec);
         celtic_init_done = 1;
     }
     return celtic_vec;

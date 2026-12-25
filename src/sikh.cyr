@@ -448,7 +448,7 @@ var sikh_init_done = 0;
 
 fn all_sikh() {
     if (sikh_init_done == 0) {
-        sikh_vec = vec_new();
+        sikh_vec = _av_vec_new();
         vec_push(sikh_vec, sikh_guru_nanak());
         vec_push(sikh_vec, sikh_guru_angad());
         vec_push(sikh_vec, sikh_guru_amar_das());
@@ -459,6 +459,7 @@ fn all_sikh() {
         vec_push(sikh_vec, sikh_guru_har_krishan());
         vec_push(sikh_vec, sikh_guru_tegh_bahadur());
         vec_push(sikh_vec, sikh_guru_gobind_singh());
+        sikh_vec = _av_keep_profiles(sikh_vec);
         sikh_init_done = 1;
     }
     return sikh_vec;

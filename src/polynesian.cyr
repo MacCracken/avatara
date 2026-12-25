@@ -530,7 +530,7 @@ var polynesian_init_done = 0;
 
 fn all_polynesian() {
     if (polynesian_init_done == 0) {
-        polynesian_vec = vec_new();
+        polynesian_vec = _av_vec_new();
         vec_push(polynesian_vec, polynesian_kane());
         vec_push(polynesian_vec, polynesian_ku());
         vec_push(polynesian_vec, polynesian_lono());
@@ -543,6 +543,7 @@ fn all_polynesian() {
         vec_push(polynesian_vec, polynesian_tu());
         vec_push(polynesian_vec, polynesian_rongo());
         vec_push(polynesian_vec, polynesian_papatuanuku());
+        polynesian_vec = _av_keep_profiles(polynesian_vec);
         polynesian_init_done = 1;
     }
     return polynesian_vec;

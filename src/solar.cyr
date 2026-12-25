@@ -189,11 +189,12 @@ var solar_init_done = 0;
 
 fn all_solar() {
     if (solar_init_done == 0) {
-        solar_vec = vec_new();
+        solar_vec = _av_vec_new();
         vec_push(solar_vec, solar_wayeb());
         vec_push(solar_vec, solar_nemontemi());
         vec_push(solar_vec, solar_epagomenai());
         vec_push(solar_vec, solar_bissextus());
+        solar_vec = _av_keep_profiles(solar_vec);
         solar_init_done = 1;
     }
     return solar_vec;

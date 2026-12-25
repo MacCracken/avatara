@@ -953,7 +953,7 @@ var tarot_init_done = 0;
 
 fn all_tarot() {
     if (tarot_init_done == 0) {
-        tarot_vec = vec_new();
+        tarot_vec = _av_vec_new();
         vec_push(tarot_vec, tarot_fool());
         vec_push(tarot_vec, tarot_magician());
         vec_push(tarot_vec, tarot_high_priestess());
@@ -976,6 +976,7 @@ fn all_tarot() {
         vec_push(tarot_vec, tarot_sun());
         vec_push(tarot_vec, tarot_judgement());
         vec_push(tarot_vec, tarot_world());
+        tarot_vec = _av_keep_profiles(tarot_vec);
         tarot_init_done = 1;
     }
     return tarot_vec;

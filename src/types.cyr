@@ -14,17 +14,30 @@
 # --- Checked allocation (CWE-690 guard) ---
 # stdlib alloc() returns 0 on OOM / invalid size; an unchecked store into a 0
 # pointer is a near-NULL write (undefined behavior — a crash, and worse in some
-# environments). xalloc converts that into a defined, diagnosed abort — the same
-# OOM policy Rust's and Go's allocators use. Every avatara heap allocation
-# routes through here, so memory exhaustion is a clean exit, not silent UB.
+# environments). avatara never takes an allocation unchecked: a refused one is a
+# defined, diagnosed abort, exit status 134, the same OOM policy Rust's and Go's
+# allocators use. xalloc is the way to memory on the ordinary heap, _av_vec_new to a
+# vec there, and the _av_keep_* functions below to memory that a global keeps. A vec
+# or a string builder that cannot grow later is the stdlib's to report, and it ends
+# the process too, with status 1. tests/oom.tcyr refuses each allocation in turn.
 fn xalloc(n) {
     var p = alloc(n);
-    if (p == 0) {
-        var msg = "avatara: fatal — heap allocation failed (out of memory)\n";
-        syscall(SYS_WRITE, 2, msg, strlen(msg));
-        syscall(SYS_EXIT, 134);
-    }
+    if (p == 0) { _av_oom(); }
     return p;
+}
+
+# An empty vec. vec_new() returns 0 when it is refused, and vec_push would write there.
+fn _av_vec_new() {
+    var v = vec_new();
+    if (v == 0) { _av_oom(); }
+    return v;
+}
+
+# Say that memory ran out, and end the process.
+fn _av_oom() {
+    var msg = "avatara: fatal — heap allocation failed (out of memory)\n";
+    syscall(SYS_WRITE, 2, msg, strlen(msg));
+    syscall(SYS_EXIT, 134);
 }
 
 # safe_strlen(s) / safe_streq(a, b): string primitives that tolerate a NULL
@@ -338,6 +351,55 @@ fn profile_new() {
     Profile_set_spirit_text(p, 0);
     Profile_set_domain(p, DOMAIN_UNSPECIFIED);
     return p;
+}
+
+# --- Memory for what the library keeps ---
+# Every all_*() collection and the history mappings are built once, on first use,
+# and held in globals for the life of the process. They cannot stay in the memory
+# they are built in: alloc_reset() takes the whole heap back, and since cyrius
+# 6.7.19 alloc_push() can route a caller's allocations, the ones made in here
+# included, into memory the caller reuses. The global would then point at whatever
+# was written there next, which is what it did before 2.17.1. So a finished
+# collection is copied to the freelist heap (lib/freelist.cyr), which neither
+# reaches, and the global holds the copy. What it was built in, up to 195 KB when
+# everything is used, stays with the caller's heap or scope. Anything else that a
+# global keeps between calls has to go the same way.
+#
+# The vec an all_*() call answers is the library's own, and a caller can push onto it.
+# The copy keeps the spare room of the vec it was made from, and a push that fits there
+# touches no other memory. When it is full, vec_push() moves the elements to the ordinary
+# heap or the open scope, where they are lost with it. vec_push_a(fl_allocator(), v, p)
+# keeps them here, if every push onto that vec is made with it.
+
+# `n` bytes that stay until the process ends. Aborts when refused, as xalloc does.
+fn _av_keep_alloc(n) {
+    var p = fl_alloc(n);
+    if (p == 0) { _av_oom(); }
+    return p;
+}
+
+# A copy of vec `v` that stays until the process ends, holding the same elements, with
+# the same room for more.
+fn _av_keep_vec(v) {
+    var n = vec_len(v);
+    var out = vec_with_capacity_a(fl_allocator(), vec_cap(v));
+    if (out == 0) { _av_oom(); }
+    for (var i = 0; i < n; i += 1) { vec_push(out, vec_get(v, i)); }
+    return out;
+}
+
+# The same for a vec of profiles that the caller has just built: each profile is copied
+# too. A collection gathered from other collections takes _av_keep_vec instead, since
+# its profiles are kept already, and both then share them.
+fn _av_keep_profiles(v) {
+    var n = vec_len(v);
+    var kept = _av_keep_alloc(n * PROF_SIZE);
+    var out = _av_keep_vec(v);
+    for (var i = 0; i < n; i += 1) {
+        memcpy(kept + i * PROF_SIZE, vec_get(v, i), PROF_SIZE);
+        vec_set(out, i, kept + i * PROF_SIZE);
+    }
+    return out;
 }
 
 # --- Accessors ---

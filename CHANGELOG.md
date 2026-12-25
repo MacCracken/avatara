@@ -7,6 +7,133 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.17.1] — 2026-12-24
+
+Three repairs and a toolchain bump. The library no longer keeps its collections in memory that the calling
+program can take back, a vec that is refused its memory ends the process with a message and not with a
+wild write, and the JSON reader reads integers past i64, which it refused, and keeps the sign of `-0`,
+which it lost. Cyrius moves **6.7.18 → 6.7.24** and bayan **1.11.1 → 1.11.7**. No public function was
+added, removed or changed, and `profile_count()` is still **503**. "2.17.0" below means that release as it
+was built, with cyrius 6.7.18. Where a line compares with something else, it says with what.
+
+### Fixed
+
+- **The `all_*()` collections and the history mappings outlive `alloc_reset()` and an `alloc_push()`
+  scope.** Each is built once, on first use, and kept in a global, but it was kept where it was built, on
+  the ordinary heap. A program can take that heap back:
+  - `alloc_reset()` takes all of it, on any cyrius release;
+  - `alloc_push()`, new in cyrius 6.7.19, routes every allocation into an arena of the caller's, the
+    library's own included, and the caller reuses that arena once the scope has ended.
+
+  From then on every lookup, query, affinity search and history call read whatever the program had written
+  there: `profile_count()` came back as garbage and the next `lookup()` crashed. That was shown with
+  `alloc_reset()` on 2.17.0, and with a scope on 2.17.0's source built by cyrius 6.7.24, since 6.7.18 has no
+  `alloc_push()`. The finished collections are now copied to the freelist heap (`lib/freelist.cyr`), which
+  neither call reaches. The copy takes about 0.2 MB and 0.4 ms, once per process, measured against this
+  release without it; against 2.17.0 the first use of everything is 0.2 ms slower (Performance, below).
+  Building still takes up to 195 KB of the caller's heap or scope the first time, and what the library
+  hands out fresh, a new profile, a query's result or a JSON text, still comes from there, both as before.
+
+  The vec an `all_*()` call answers is the kept one, and a program can push onto it. It has the room it had
+  in 2.17.0, and a push that fits there touches no other memory. `vec_push()` onto a full one still moves
+  its elements to the ordinary heap or the open scope, where they are lost with it. `all_angelic`,
+  `all_egyptian`, `all_taoist` and `all_iching` are full from the start. A program that takes that memory
+  back pushes with `vec_push_a(fl_allocator(), v, p)`.
+- **A refused `vec_new()` ends the process with a message, as a refused `xalloc` does** (CWE-690). `xalloc`
+  has checked the library's own `alloc()` calls since 2.5.4, but `vec_new()` answers 0 too when there is no
+  memory, and 78 places in the library used the result unchecked. In 2.17.0, `all_mappings()` on a full heap
+  ends in a segmentation fault. It now prints
+  `avatara: fatal — heap allocation failed (out of memory)` and exits with status 134.
+- **An integer outside i64 in JSON is read** as the nearest f64, where the whole document was refused
+  (`integer is out of range for i64`). In a message, one above i64 and up to `u64::MAX` is printed whole:
+  ``invalid type: integer `18446744073709551615`, expected a string``. One above that, or below
+  `i64::MIN`, is printed as the f64 it was read as:
+  ``invalid type: floating point `-9223372036854776000.0`, expected a string``.
+- **`-0` in JSON is read as negative zero.** It gave `+0.0`.
+- **A number too large for an f64 (`1e400`) is `number out of range` in any field of the profile.** Where
+  the field wants a string or an object the message was ``invalid type: floating point `null`, expected a
+  string``. In a key the profile does not have, such a number is still ignored.
+
+A number that a field takes is read as the nearest f64. serde_json, with its default features, reads some
+long decimals and integers past u64 a unit or two in the last place away from that; the amendment in
+[ADR-011](docs/architecture/adr/011-json-profile-codec.md) has the counts. The last three repairs follow
+bayan 1.11.2 and 1.11.3, so `src/json.cyr` now needs bayan **1.11.3 or later**. A consumer of
+`dist/avatara-json.cyr` that takes `dist/bayan-json.cyr` by tag moves it to 1.11.7; the monolith that
+cyrius 6.7.24 ships is new enough.
+
+### Changed
+
+- **Cyrius pin `6.7.18` → `6.7.24`**, and with it the vendored libs, sakshi **2.5.10 → 2.7.1** among them.
+  `cyrius.lock` covers 40 files: `freelist` is a declared leaf now, and the snapshot brings
+  `alloc_scope`, `cpuid` and `mmap`.
+- **Both bundles name `lib/freelist.cyr`** in their requires block and sidecar. A consumer has nothing to
+  add: `cyrius deps` takes it from the sidecar. They need the stdlib of cyrius **6.7.21 or later**
+  (`vec_with_capacity_a`); an older pin does not build them.
+- **CI and the release job download the cyrius installer and then run it.** Piped into `sh`, a failed
+  download passed for a successful install.
+- **`programs/compose.cyr` prints `confidence=0.83`**, not `0.82`. The value is 0.8250000000000001.
+  Up to cyrius 6.7.22 `fmt_float` multiplied it by 100 first, which gives exactly 82.5 in an f64, and
+  rounded that tie to the even 82. Since 6.7.23 it rounds the value itself. The other two programs print
+  byte-identical output.
+- **The binaries are smaller**, because `CYRIUS_DCE=1` drops unused globals since cyrius 6.7.21:
+  `build/avatara` 1,113,448 → 747,008 B, `traditions` 1,105,120 → 727,520, `compose` 371,800 →
+  51,320, the bench binary 1,227,104 → 846,528.
+- **Documentation.** agnosai is no longer listed as a consumer (it does not use avatara) and sankhya no
+  longer as planned (it does). The headers of `src/lib.cyr` and `src/registry.cyr` give the present
+  counts, and `all_traditions()` is described as what it is, in order of first appearance, not sorted.
+  CONTRIBUTING quotes the present output of `cyrius audit`, `fmt --check` and `vet`.
+
+### Tests
+
+- **`tests/kept_scope.tcyr`** (134 assertions) and **`tests/kept_reset.tcyr`** (132) use every collection
+  for the first time, take the memory back, write over all of it, and compare all 50 collections and the
+  41 mappings with what they held. Then they push onto each collection, the table of mappings and each
+  mapping's two lists of names, take the memory back again and compare again. Taking out any one of the 51
+  lines that keep a collection fails both.
+- **`tests/oom.tcyr`** (25 assertions) refuses the library's requests for memory one at a time, each in a
+  child process, and looks at how it ended: with status 134, with the stdlib's own abort where a vec or a
+  string builder could not grow, or with an `Err` from the JSON reader. Taking the check off any one of
+  the 78 vecs or of the ten places that call `xalloc` fails it, and so does removing any of the six places
+  that call the abort.
+- **`tests/json.tcyr`** goes from 146 to 176 assertions, for the numbers above.
+- `tests/avatara.tcyr` is unchanged at 368. All five suites also pass as aarch64 builds under
+  `qemu-aarch64`. Built for agnos, the four without `fork` pass under the mirshi emulator, and
+  `tests/oom.tcyr` passes on the AGNOS kernel 1.57.8 in QEMU, with 22 assertions. The three on the
+  printed message put a pipe in the place of stderr, which `dup` on agnos cannot do yet.
+- sankhya's 35 test files, run at cyrius 6.7.24, give the same counts with `dist/avatara-json.cyr` from
+  this release as with 2.17.0's.
+- **Checked against serde_json 1.0.157** on the Rust 1.0.1 types, outside the repository: all 503
+  documents re-encode byte for byte, less `"domain"`. Of 248 edge documents, avatara and serde accept and
+  refuse the same 247 and read the same values, where 2.17.0 agreed on 204. The one left is a duplicate
+  key inside a key the profile does not have, which bayan refuses.
+
+### Performance
+
+Least of 20 rounds, each running 2.17.0, this release, and this release without the first repair, in
+turn, recorded 2026-12-25 with the host's load rising from 3 to 18 on 16 threads. The builds of this
+release in those rounds kept each vec without its spare room, which costs 3,386 instructions, 0.2 % of the
+first use of everything, and nothing after that:
+
+| Bench | 2.17.0 | 2.17.1 |
+|---|---|---|
+| `registry/lookup_by_name` | 2.5 µs | 0.65 µs |
+| `registry/by_tradition` | 26 µs | 7.3 µs |
+| `history/context_all_traditions` | 47 µs | 12 µs |
+| `affinity/similar_to_5` | 87 µs | 53 µs |
+| `json/to_json_sage` | 45 µs | 13 µs |
+| `json/from_json_text_sage` | 44 µs | 22 µs |
+| `json/to_json_all_503` | 22 ms | 6.3 ms |
+
+- Every row that took 1 µs or more is faster, by 30 % to 83 %. The gain is the toolchain's: without the
+  first repair those rows lie between 4 % below these figures and 19 % above them, which is what this
+  host's noise allows.
+- **26 of the 41 `all_*()` rows are slower, by up to 12 ns.** Each times 1,000 calls with the first one
+  among them, and the first now copies what it built: up to 17 µs, spread over the thousand. A call
+  after the first costs about 6 ns with and without the repair, and took about 8 ns in 2.17.0. The first
+  use of everything together takes 0.65 ms, the median of 400 runs; it took 0.41 ms in 2.17.0, and takes
+  0.24 ms without the repair.
+- **The 2.17.1 rows in `bench-history.csv`** are the first of those rounds, recorded at load 3.
+
 ## [2.17.0] — 2026-11-20
 
 JSON for the archetype profile, in the shape the Rust crate's serde wrote, delivered in a second

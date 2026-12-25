@@ -406,7 +406,7 @@ var lakota_init_done = 0;
 
 fn all_lakota() {
     if (lakota_init_done == 0) {
-        lakota_vec = vec_new();
+        lakota_vec = _av_vec_new();
         vec_push(lakota_vec, lakota_wakan_tanka());
         vec_push(lakota_vec, lakota_inyan());
         vec_push(lakota_vec, lakota_maka());
@@ -417,6 +417,7 @@ fn all_lakota() {
         vec_push(lakota_vec, lakota_wakinyan());
         vec_push(lakota_vec, lakota_tatanka());
         vec_push(lakota_vec, lakota_iktomi());
+        lakota_vec = _av_keep_profiles(lakota_vec);
         lakota_init_done = 1;
     }
     return lakota_vec;

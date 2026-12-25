@@ -644,7 +644,7 @@ var immortals_init_done = 0;
 
 fn all_immortals() {
     if (immortals_init_done == 0) {
-        immortals_vec = vec_new();
+        immortals_vec = _av_vec_new();
         vec_push(immortals_vec, taoist_lu_dongbin());
         vec_push(immortals_vec, taoist_he_xiangu());
         vec_push(immortals_vec, taoist_zhang_guolao());
@@ -653,6 +653,7 @@ fn all_immortals() {
         vec_push(immortals_vec, taoist_cao_guojiu());
         vec_push(immortals_vec, taoist_lan_caihe());
         vec_push(immortals_vec, taoist_zhongli_quan());
+        immortals_vec = _av_keep_profiles(immortals_vec);
         immortals_init_done = 1;
     }
     return immortals_vec;
@@ -663,7 +664,7 @@ var taoist_deities_init_done = 0;
 
 fn all_taoist_deities() {
     if (taoist_deities_init_done == 0) {
-        taoist_deities_vec = vec_new();
+        taoist_deities_vec = _av_vec_new();
         vec_push(taoist_deities_vec, taoist_jade_emperor());
         vec_push(taoist_deities_vec, taoist_laozi());
         vec_push(taoist_deities_vec, taoist_xi_wangmu());
@@ -672,6 +673,7 @@ fn all_taoist_deities() {
         vec_push(taoist_deities_vec, taoist_zhenwu());
         vec_push(taoist_deities_vec, taoist_wenchang_wang());
         vec_push(taoist_deities_vec, taoist_caishen());
+        taoist_deities_vec = _av_keep_profiles(taoist_deities_vec);
         taoist_deities_init_done = 1;
     }
     return taoist_deities_vec;
@@ -682,7 +684,7 @@ var taoist_all_init_done = 0;
 
 fn all_taoist() {
     if (taoist_all_init_done == 0) {
-        taoist_all_vec = vec_new();
+        taoist_all_vec = _av_vec_new();
         var imm = all_immortals();
         var i = 0;
         while (i < IMM_COUNT) {
@@ -695,6 +697,7 @@ fn all_taoist() {
             vec_push(taoist_all_vec, vec_get(dei, j));
             j = j + 1;
         }
+        taoist_all_vec = _av_keep_vec(taoist_all_vec);
         taoist_all_init_done = 1;
     }
     return taoist_all_vec;

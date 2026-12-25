@@ -82,7 +82,7 @@ fn sim_score(s)   { return load64(s + SIM_SCORE); }
 # are unchanged. The unbounded case still pays a full insertion sort, since
 # every candidate has to be ordered anyway.
 fn similar_to(source, max_results) {
-    var results = vec_new();
+    var results = _av_vec_new();
     if (source == 0) { return results; }
     var profiles = all_profiles();
     var n = vec_len(profiles);
@@ -164,7 +164,7 @@ fn cross_tradition_match(source) {
 # Find all cross-tradition matches for a profile (one per tradition).
 # Returns vec of sim entries, one per foreign tradition, sorted by affinity.
 fn cross_tradition_matches(source, max_results) {
-    var results = vec_new();
+    var results = _av_vec_new();
     if (source == 0) { return results; }
     var src_trad = prof_tradition(source);
     var trads = all_traditions();
@@ -206,7 +206,7 @@ fn cross_tradition_matches(source, max_results) {
 
     if (max_results > 0) {
         if (rn > max_results) {
-            var trimmed = vec_new();
+            var trimmed = _av_vec_new();
             for (var i = 0; i < max_results; i += 1) {
                 vec_push(trimmed, vec_get(results, i));
             }
@@ -259,7 +259,7 @@ fn trait_name_for_offset(off) {
 # Default threshold: 0.4 (e.g. warmth 0.9 vs warmth 0.3 = conflict).
 # Returns vec of conflict entries sorted by largest delta first.
 fn conflicts(a, b, threshold) {
-    var result = vec_new();
+    var result = _av_vec_new();
     if (a == 0) { return result; }
     if (b == 0) { return result; }
     var off = TW_FIRST;

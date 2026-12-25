@@ -593,7 +593,7 @@ var mesopotamian_init_done = 0;
 
 fn all_mesopotamian() {
     if (mesopotamian_init_done == 0) {
-        mesopotamian_vec = vec_new();
+        mesopotamian_vec = _av_vec_new();
         vec_push(mesopotamian_vec, mesopotamian_anu());
         vec_push(mesopotamian_vec, mesopotamian_enlil());
         vec_push(mesopotamian_vec, mesopotamian_enki());
@@ -608,6 +608,7 @@ fn all_mesopotamian() {
         vec_push(mesopotamian_vec, mesopotamian_ninurta());
         vec_push(mesopotamian_vec, mesopotamian_dumuzid());
         vec_push(mesopotamian_vec, mesopotamian_ninhursag());
+        mesopotamian_vec = _av_keep_profiles(mesopotamian_vec);
         mesopotamian_init_done = 1;
     }
     return mesopotamian_vec;

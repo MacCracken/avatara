@@ -25,8 +25,10 @@ jobs:
           # truth for the toolchain version — no version is hardcoded here.
           CYRIUS_VERSION="$(grep '^cyrius = ' cyrius.cyml | head -1 | sed 's/cyrius = "\(.*\)"/\1/')"
           echo "Installing Cyrius $CYRIUS_VERSION"
-          curl -sSf https://raw.githubusercontent.com/MacCracken/cyrius/main/scripts/install.sh | \
-            CYRIUS_VERSION="$CYRIUS_VERSION" sh
+          # Download first, then run: a pipe hides a failed download behind sh's exit code.
+          curl -sSf --retry 5 --retry-all-errors -o "$RUNNER_TEMP/install.sh" \
+            https://raw.githubusercontent.com/MacCracken/cyrius/main/scripts/install.sh
+          CYRIUS_VERSION="$CYRIUS_VERSION" sh "$RUNNER_TEMP/install.sh"
           echo "$HOME/.cyrius/bin" >> "$GITHUB_PATH"
 
       - name: Resolve dependencies
@@ -60,7 +62,7 @@ jobs:
 
       - name: Unit tests
         run: |
-          cyrius test tests/avatara.tcyr tests/json.tcyr 2>&1 | tee /tmp/test_output
+          cyrius test tests/avatara.tcyr tests/json.tcyr tests/kept_scope.tcyr tests/kept_reset.tcyr tests/oom.tcyr 2>&1 | tee /tmp/test_output
           tail -1 /tmp/test_output | grep "0 failed"
 
       - name: Benchmarks

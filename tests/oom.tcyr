@@ -1,0 +1,265 @@
+# oom.tcyr -- a refused allocation ends the process, it never becomes a wild write
+#
+# ADR-009's policy (CWE-690), held by refusing every allocation in turn. Each try is a
+# child process that runs one part of the library with one request refused, and how it
+# ended says what became of the refusal:
+#
+#   - avatara's own abort, status 134
+#   - the stdlib's, status 1, from a vec or a string builder that could not grow
+#   - an Err: bayan's parser reports a refused allocation as a parse error
+#   - a signal, or a result as if nothing had been refused: a failure
+#
+# The first use of the collections comes once in a process, so the children that need it
+# are forked before this process has made it. They close stderr, or every one of them
+# would print its last words here.
+
+include "tests/kept_state.cyr"
+include "src/json.cyr"
+
+# How a child ended: its exit status, or OOM_SIGNAL and up when a signal ended it.
+enum OomEnd {
+    OOM_NOT_REACHED = 0;    # it made fewer requests than the one to refuse
+    OOM_STDLIB = 1;
+    OOM_WENT_ON = 2;
+    OOM_ERR = 3;
+    OOM_ABORT = 134;
+    OOM_SIGNAL = 256;
+    OOM_NO_CHILD = 512;
+}
+
+var oom_nth = 0;            # the request to refuse, counted from 1
+var oom_asked = 0;          # requests made so far
+var oom_arena = 0;          # what serves the others
+var oom_heap = 0;           # the ordinary heap as a child sees it: an alloc_push() scope
+
+fn oom_alloc(state, size) {
+    oom_asked += 1;
+    if (oom_asked == oom_nth) { return 0; }
+    return alloc_via(oom_arena, size);
+}
+
+fn oom_realloc(state, old, old_size, new_size) {
+    oom_asked += 1;
+    if (oom_asked == oom_nth) { return 0; }
+    return realloc_via(oom_arena, old, old_size, new_size);
+}
+
+fn oom_free(state, p) { return 0; }
+
+fn oom_reset(state) { return 0; }
+
+# Wait for the one child there is.
+fn oom_wait(pid) {
+    if (pid < 0) { return OOM_NO_CHILD; }
+    #ifdef CYRIUS_TARGET_AGNOS
+    var status = sys_waitpid_any_block();
+    if (status < 0) { return OOM_NO_CHILD; }
+    #else
+    var word: i64[1];
+    word[0] = 0;
+    if (sys_waitpid(pid, &word, 0) != pid) { return OOM_NO_CHILD; }
+    var status = word[0];
+    #endif
+    if (WIFEXITED(status) == 1) { return WEXITSTATUS(status); }
+    return OOM_SIGNAL + WTERMSIG(status);
+}
+
+# Run `f` in a child, refusing request number `nth` to the ordinary heap. `f` answers 1
+# when all it got was an Err.
+fn oom_try_heap(f, nth) {
+    var pid = sys_fork();
+    if (pid == 0) {
+        sys_close(2);
+        oom_nth = nth;
+        oom_asked = 0;
+        alloc_push(oom_heap);
+        var err = fncall0(f);
+        if (oom_asked < nth) { sys_exit(OOM_NOT_REACHED); }
+        if (err == 1) { sys_exit(OOM_ERR); }
+        sys_exit(OOM_WENT_ON);
+    }
+    return oom_wait(pid);
+}
+
+# The same for the freelist heap, where what is kept lies. From request `nth` on, it
+# refuses them all.
+fn oom_try_kept(f, nth) {
+    var pid = sys_fork();
+    if (pid == 0) {
+        sys_close(2);
+        fl_fail_after(nth - 1);
+        fncall0(f);
+        sys_exit(OOM_NOT_REACHED);
+    }
+    return oom_wait(pid);
+}
+
+# Refuse each request `f` makes to the ordinary heap, one child each.
+fn oom_heap_case(f, name) {
+    var nth = 1;
+    var end = oom_try_heap(f, nth);
+    while (end == OOM_ABORT || end == OOM_STDLIB || end == OOM_ERR) {
+        nth += 1;
+        end = oom_try_heap(f, nth);
+    }
+    # The loop leaves at the first child that made fewer requests, or that ended badly.
+    assert_eq(end, OOM_NOT_REACHED, name);
+    assert_gt(nth, 1, "and at least one request was refused");
+    return 0;
+}
+
+# --- parts of the library ----------------------------------------------------------
+
+fn oom_first_use() {
+    if (kept_n == 0) { kept_list(); }
+    for (var i = 0; i < kept_n; i += 1) { fncall0(load64(&kept_fn + i * 8)); }
+    all_mappings();
+    return 0;
+}
+
+fn oom_queries() {
+    by_tradition("Jain");
+    all_traditions();
+    query_min_trait(PROF_COURAGE, 0.9);
+    query_max_trait(PROF_COURAGE, 0.1);
+    query_breath(BREATH_UNITY);
+    query_growth(GROWTH_DIFFERENTIATE);
+    query_element(ELEM_FIRE);
+    query_polarity(POL_TRANSCENDENT);
+    query_tier(TIER_COSMIC);
+    query_domain(DOMAIN_WAR);
+    query_civilization("Aboriginal Australia");
+    var norse = by_tradition("Norse");
+    filter_tradition(norse, "Norse");
+    filter_min_trait(norse, PROF_COURAGE, 0.5);
+    return 0;
+}
+
+fn oom_history() {
+    mapped_traditions();
+    traditions_for_civilization("Aboriginal Australia");
+    traditions_active_at(0 - 1500);
+    traditions_for_era("Iron Age");
+    context_for_profile(vec_get(all_profiles(), 0));
+    return 0;
+}
+
+fn oom_affinity() {
+    var p = vec_get(all_profiles(), 0);
+    similar_to(p, 5);
+    similar_to(p, 0);
+    cross_tradition_matches(p, 5);
+    conflicts(p, vec_get(all_norse(), 0), 0.0);
+    return 0;
+}
+
+fn oom_blend() {
+    var pair = _av_vec_new();
+    vec_push(pair, weighted_new(norse_thor(), 0.5));
+    vec_push(pair, weighted_new(kabbalah_kether(), 0.5));
+    var t, blended = compose(pair);
+    shadow(blended);
+    return 0;
+}
+
+var oom_doc = 0;            # Str: a profile written as JSON
+
+fn oom_write() {
+    profile_to_json(vec_get(all_profiles(), 0));
+    return 0;
+}
+
+fn oom_read() {
+    var t, p = profile_from_json_text(str_data(oom_doc), str_len(oom_doc));
+    return is_err_result(t);
+}
+
+# A number where a string belongs, a key left out, an unknown variant, a broken text.
+fn oom_read_wrong_type() {
+    var t, p = profile_from_json_text("{\"name\":5}", 10);
+    return is_err_result(t);
+}
+
+fn oom_read_missing() {
+    var t, p = profile_from_json_text("{}", 2);
+    return is_err_result(t);
+}
+
+fn oom_read_broken() {
+    var t, p = profile_from_json_text("{\"name\":", 8);
+    return is_err_result(t);
+}
+
+# --- the diagnostic -------------------------------------------------------------------
+
+#ifndef CYRIUS_TARGET_AGNOS
+# What a refused allocation prints, and the status it ends with. Not on agnos, whose dup()
+# only answers the descriptor it was given, so no pipe can take the place of stderr.
+fn oom_message() {
+    var want = "avatara: fatal — heap allocation failed (out of memory)\n";
+    var fds[8];
+    assert_eq(sys_pipe(&fds), 0, "a pipe for the child's stderr");
+    var reader = load32(&fds);
+    var writer = load32(&fds + 4);
+    var pid = sys_fork();
+    if (pid == 0) {
+        sys_close(2);
+        sys_dup(writer);
+        fl_fail_after(0);
+        all_kabbalah();
+        sys_exit(OOM_NOT_REACHED);
+    }
+    sys_close(writer);
+    var got[128];
+    memset(&got, 0, 128);
+    var n = 0;
+    var r = sys_read(reader, &got, 127);
+    while (r > 0) {
+        n += r;
+        r = sys_read(reader, &got + n, 127 - n);
+    }
+    sys_close(reader);
+    assert_eq(oom_wait(pid), OOM_ABORT, "a refused allocation ends the process with 134");
+    assert_streq(&got, want, "and says that memory ran out");
+    return 0;
+}
+#endif
+
+fn main() {
+    oom_arena = arena_allocator(1048576);
+    oom_heap = allocator_new(&oom_alloc, &oom_realloc, &oom_free, &oom_reset, 0);
+
+    #ifndef CYRIUS_TARGET_AGNOS
+    oom_message();
+    #endif
+
+    # Every request for memory that is kept. None of it grows, so avatara's abort is the
+    # only right end.
+    var nth = 1;
+    while (oom_try_kept(&oom_first_use, nth) == OOM_ABORT) { nth += 1; }
+    var kept_end = oom_try_kept(&oom_first_use, nth);
+    oom_heap_case(&oom_first_use, "first use: every collection and the history mappings");
+
+    # This process makes its own first use, and the children after it start from there.
+    oom_first_use();
+    assert_eq(kept_end, OOM_NOT_REACHED, "first use: every request for kept memory");
+    # Three blocks for a collection, its profiles, the vec and the vec's buffer. Two for the
+    # six gathered from other collections. A vec for the mappings, and five blocks each: the
+    # mapping and two vecs.
+    assert_eq(nth - 1, kept_n * 3 - 6 + 2 + mapping_count() * 5, "and there was one for each block");
+
+    oom_heap_case(&oom_queries, "registry queries");
+    oom_heap_case(&oom_history, "history");
+    oom_heap_case(&oom_affinity, "affinity searches and conflicts");
+    oom_heap_case(&oom_blend, "constructors, compose() and shadow()");
+    oom_doc = profile_to_json(vec_get(all_profiles(), 0));
+    oom_heap_case(&oom_write, "writing JSON");
+    oom_heap_case(&oom_read, "reading JSON");
+    oom_heap_case(&oom_read_wrong_type, "refusing JSON with a wrong type");
+    oom_heap_case(&oom_read_missing, "refusing JSON with a field missing");
+    oom_heap_case(&oom_read_broken, "refusing a broken text");
+    return assert_summary();
+}
+
+var rc = main();
+syscall(SYS_EXIT, rc);

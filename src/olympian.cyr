@@ -578,7 +578,7 @@ var olympian_init_done = 0;
 
 fn all_olympians() {
     if (olympian_init_done == 0) {
-        olympian_vec = vec_new();
+        olympian_vec = _av_vec_new();
         vec_push(olympian_vec, olympian_zeus());
         vec_push(olympian_vec, olympian_hera());
         vec_push(olympian_vec, olympian_poseidon());
@@ -594,6 +594,7 @@ fn all_olympians() {
         vec_push(olympian_vec, olympian_hades());
         vec_push(olympian_vec, olympian_hestia());
         vec_push(olympian_vec, olympian_persephone());
+        olympian_vec = _av_keep_profiles(olympian_vec);
         olympian_init_done = 1;
     }
     return olympian_vec;

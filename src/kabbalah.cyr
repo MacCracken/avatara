@@ -304,7 +304,7 @@ var kabbalah_init_done = 0;
 
 fn all_kabbalah() {
     if (kabbalah_init_done == 0) {
-        kabbalah_vec = vec_new();
+        kabbalah_vec = _av_vec_new();
         vec_push(kabbalah_vec, kabbalah_kether());
         vec_push(kabbalah_vec, kabbalah_chokmah());
         vec_push(kabbalah_vec, kabbalah_binah());
@@ -315,6 +315,7 @@ fn all_kabbalah() {
         vec_push(kabbalah_vec, kabbalah_hod());
         vec_push(kabbalah_vec, kabbalah_yesod());
         vec_push(kabbalah_vec, kabbalah_malkuth());
+        kabbalah_vec = _av_keep_profiles(kabbalah_vec);
         kabbalah_init_done = 1;
     }
     return kabbalah_vec;

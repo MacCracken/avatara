@@ -283,13 +283,14 @@ var haudenosaunee_init_done = 0;
 
 fn all_haudenosaunee() {
     if (haudenosaunee_init_done == 0) {
-        haudenosaunee_vec = vec_new();
+        haudenosaunee_vec = _av_vec_new();
         vec_push(haudenosaunee_vec, haud_sky_woman());
         vec_push(haudenosaunee_vec, haud_teharonhiawako());
         vec_push(haudenosaunee_vec, haud_tawiskaron());
         vec_push(haudenosaunee_vec, haud_three_sisters());
         vec_push(haudenosaunee_vec, haud_great_turtle());
         vec_push(haudenosaunee_vec, haud_thunderers());
+        haudenosaunee_vec = _av_keep_profiles(haudenosaunee_vec);
         haudenosaunee_init_done = 1;
     }
     return haudenosaunee_vec;

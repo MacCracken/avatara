@@ -483,7 +483,7 @@ var norse_init_done = 0;
 
 fn all_norse() {
     if (norse_init_done == 0) {
-        norse_vec = vec_new();
+        norse_vec = _av_vec_new();
         vec_push(norse_vec, norse_odin());
         vec_push(norse_vec, norse_thor());
         vec_push(norse_vec, norse_freya());
@@ -497,6 +497,7 @@ fn all_norse() {
         vec_push(norse_vec, norse_hel());
         vec_push(norse_vec, norse_skadi());
         vec_push(norse_vec, norse_idun());
+        norse_vec = _av_keep_profiles(norse_vec);
         norse_init_done = 1;
     }
     return norse_vec;

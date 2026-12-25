@@ -60,7 +60,6 @@
                     |  bhava — emotion/personality bridge            |
                     |  joshua — NPC divine archetypes                |
                     |  kiran — game entities                         |
-                    |  agnosai — agent theological depth             |
                     |  hadara — culture-to-archetype context         |
                     |  sankhya — ancient science archetypes          |
                     +----------------------------------------------+
@@ -76,7 +75,7 @@ Avatara produces plain f64/enum outputs. It does not depend on bhava — bhava c
 
 1. Tradition module defines entities as constructor functions (e.g. `kabbalah_tiphareth()`)
 2. Constructor calls `profile_new()`, sets fields via the derived setters `Profile_set_*(p, value)`, returns pointer
-3. `all_*()` collection functions cache profiles on first call (lazy-init pattern)
+3. `all_*()` collection functions build their profiles on first call and keep them (lazy-init pattern). What they keep, and the history mappings, lies on the freelist heap, which a caller's `alloc_reset()` or `alloc_push()` scope does not reach. A caller that pushes onto one of these vecs uses `vec_push_a(fl_allocator(), v, p)`, since `vec_push()` moves a full one to the heap or the open scope
 4. `compose()` blends multiple profiles with weighted averaging
 5. `registry::all_profiles()` aggregates all traditions into a single cached vec
 6. `query_*()` functions filter profiles by trait, breath, growth, element, polarity, tier, domain, civilization, era, year
@@ -93,4 +92,4 @@ All values are i64. f64 trait/emphasis weights stored as IEEE 754 bit patterns. 
 - Profile fields accessed via the generated `Profile_*` accessors (`prof_*` shims delegate to them); the `ProfLayout` offset constants are retained for loop-based range code
 - Enums are integer constants (BREATH_UNITY=0, GROWTH_DIFFERENTIATE=0, etc.)
 - Strings are null-terminated C string pointers
-- Collections use `vec_new()`/`vec_push()`/`vec_get()` from Cyrius stdlib
+- Collections are Cyrius stdlib vecs, read with `vec_len()`/`vec_get()`. The library makes one with `_av_vec_new()`, the checked `vec_new()` (ADR-009), fills it with `vec_push()`, and keeps a copy made by `_av_keep_profiles()` or `_av_keep_vec()` (`src/types.cyr`)

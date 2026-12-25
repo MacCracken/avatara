@@ -534,7 +534,7 @@ var slavic_init_done = 0;
 
 fn all_slavic() {
     if (slavic_init_done == 0) {
-        slavic_vec = vec_new();
+        slavic_vec = _av_vec_new();
         vec_push(slavic_vec, slavic_perun());
         vec_push(slavic_vec, slavic_veles());
         vec_push(slavic_vec, slavic_mokosh());
@@ -546,6 +546,7 @@ fn all_slavic() {
         vec_push(slavic_vec, slavic_lada());
         vec_push(slavic_vec, slavic_rod());
         vec_push(slavic_vec, slavic_svarozhich());
+        slavic_vec = _av_keep_profiles(slavic_vec);
         slavic_init_done = 1;
     }
     return slavic_vec;

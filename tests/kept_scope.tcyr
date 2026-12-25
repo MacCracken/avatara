@@ -1,0 +1,41 @@
+# kept_scope.tcyr -- what the library keeps outlives an alloc_push() scope
+#
+# Every collection's first use falls inside a scope; the scope is closed and its memory
+# reused. Before 2.17.1 the library went on reading that memory. A second scope does the
+# same with what a caller pushes onto the collections. See kept_state.cyr.
+
+include "tests/kept_state.cyr"
+
+var ARENA = 1048576;
+
+# The whole arena again, from its start at `mark`, written over from end to end.
+fn take_back(scope, mark) {
+    reset_via(scope);
+    var mem = alloc_via(scope, ARENA);
+    assert(mem != 0 && mark == mem, "the scope's memory is handed out again");
+    memset(mem, 0x41, ARENA);
+    return 0;
+}
+
+fn main() {
+    var scope = arena_allocator(ARENA);
+    assert_eq(alloc_push(scope), 0, "the scope opens");
+    var mark = xalloc(8);
+    kept_record();
+    assert_gt(alloc_scope_used(), 100000, "the first use drew on the scope");
+    alloc_pop();
+    take_back(scope, mark);
+
+    if (kept_check() == 1) {
+        reset_via(scope);
+        assert_eq(alloc_push(scope), 0, "a second scope opens");
+        kept_push();
+        alloc_pop();
+        take_back(scope, mark);
+        kept_check_pushed();
+    }
+    return assert_summary();
+}
+
+var rc = main();
+syscall(SYS_EXIT, rc);

@@ -6,6 +6,37 @@
 > Partly supersedes [ADR-006](006-cyrius-port.md)'s "No serde serialization (Cyrius has no equivalent
 > yet)". avatara now has a serializer for one record, the profile, and nothing else.
 
+> **Amended (2.17.1, 2026-12-24).** bayan moved from 1.11.1 to 1.11.7, whose parser no longer refuses
+> an integer past i64 or drops the sign of `-0`, and `src/json.cyr` follows it. It now needs bayan
+> **1.11.3 or later**; the tag beside cyrius 6.7.24 is 1.11.7. Where the text below says otherwise, this
+> holds:
+>
+> - **`-0` reads as `-0.0`** (§4), as serde_json reads it.
+> - **An integer beyond i64 is read as f64** ("Verification against serde"), to the nearest double.
+>   In a message an integer up to `u64::MAX` is still an integer, printed whole:
+>   ``invalid type: integer `18446744073709551615`, expected a string``.
+> - **A number that overflows f64 is `number out of range` in any field of the profile**, also where the
+>   field wants a string or an object (§3). In a key the profile does not have it is ignored. bayan would
+>   refuse the whole document, so the text form asks it to keep such a number
+>   (`JSON_OPT_KEEP_OUT_OF_RANGE`).
+> - **bayan now refuses bytes that are not UTF-8 and raw control bytes in strings itself** (§4).
+>   avatara still looks first, for serde_json's words and for bytes outside strings.
+> - `dist/avatara-json.cyr` calls 21 bayan functions, not 19, and both sidecars name `freelist` too (§5).
+>
+> Checked again with serde_json 1.0.157 on the Rust 1.0.1 types: all 503 documents still re-encode byte
+> for byte, less `"domain"`. Of 248 edge documents (24 numbers, each in 10 places, and 8 others), serde
+> and avatara accept and refuse the same 247 and read the same values from those they accept; 2.17.0 did
+> on 204. The one that differs is a duplicate key inside a key the profile does not have, which bayan
+> refuses and serde ignores.
+>
+> **The values are not the same for every number.** avatara reads each as the nearest f64. serde_json with
+> its default features, which is how the Rust 1.0.1 crate declared it, does not always: of 2,000 random
+> f64 in [0, 1), each written in its shortest form, serde_json 1.0.157 read 206 back one unit in the last
+> place away, and of 2,000 random integers past u64 it read 492 so. avatara read all 4,000 exactly. At the
+> top of the range it differs too: `1.7976931348623158e308` is `f64::MAX` here and `number out of range`
+> there. serde_json has a feature that reads the nearest, `float_roundtrip`. None of the 24 numbers above
+> shows the difference.
+
 ## Context
 
 The Rust crate derived `Serialize` / `Deserialize` on `ArchetypeProfile`, `TraitWeights`,

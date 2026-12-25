@@ -616,7 +616,7 @@ var amesha_spentas_init_done = 0;
 
 fn all_amesha_spentas() {
     if (amesha_spentas_init_done == 0) {
-        amesha_spentas_vec = vec_new();
+        amesha_spentas_vec = _av_vec_new();
         vec_push(amesha_spentas_vec, zoroastrian_ahura_mazda());
         vec_push(amesha_spentas_vec, zoroastrian_asha_vahishta());
         vec_push(amesha_spentas_vec, zoroastrian_vohu_manah());
@@ -624,6 +624,7 @@ fn all_amesha_spentas() {
         vec_push(amesha_spentas_vec, zoroastrian_spenta_armaiti());
         vec_push(amesha_spentas_vec, zoroastrian_haurvatat());
         vec_push(amesha_spentas_vec, zoroastrian_ameretat());
+        amesha_spentas_vec = _av_keep_profiles(amesha_spentas_vec);
         amesha_spentas_init_done = 1;
     }
     return amesha_spentas_vec;
@@ -634,7 +635,7 @@ var zoro_beings_init_done = 0;
 
 fn all_zoroastrian_beings() {
     if (zoro_beings_init_done == 0) {
-        zoro_beings_vec = vec_new();
+        zoro_beings_vec = _av_vec_new();
         vec_push(zoro_beings_vec, zoroastrian_spenta_mainyu());
         vec_push(zoro_beings_vec, zoroastrian_mithra());
         vec_push(zoro_beings_vec, zoroastrian_anahita());
@@ -642,6 +643,7 @@ fn all_zoroastrian_beings() {
         vec_push(zoro_beings_vec, zoroastrian_rashnu());
         vec_push(zoro_beings_vec, zoroastrian_verethragna());
         vec_push(zoro_beings_vec, zoroastrian_angra_mainyu());
+        zoro_beings_vec = _av_keep_profiles(zoro_beings_vec);
         zoro_beings_init_done = 1;
     }
     return zoro_beings_vec;
@@ -652,7 +654,7 @@ var zoroastrian_init_done = 0;
 
 fn all_zoroastrian() {
     if (zoroastrian_init_done == 0) {
-        zoroastrian_vec = vec_new();
+        zoroastrian_vec = _av_vec_new();
         var as = all_amesha_spentas();
         var i = 0;
         while (i < AS_COUNT) {
@@ -665,6 +667,7 @@ fn all_zoroastrian() {
             vec_push(zoroastrian_vec, vec_get(zb, i));
             i = i + 1;
         }
+        zoroastrian_vec = _av_keep_vec(zoroastrian_vec);
         zoroastrian_init_done = 1;
     }
     return zoroastrian_vec;

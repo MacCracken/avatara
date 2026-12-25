@@ -10,7 +10,7 @@
 
 Maps divine and mythological beings across world traditions to composable personality configurations. Not religion simulation — psychometric archetype mapping backed by trait math. Each entity produces an `ArchetypeProfile` (320 bytes) with trait weights, module emphasis, breath phase affinity, growth direction, and primary domain.
 
-**503 archetypes across 41 traditions** (incl. the solar-year intercalary set, the 22 Tarot Major Arcana, the 64 I Ching hexagrams, and named-nation Inuit, Lakota, Haudenosaunee, Anishinaabe, Kunwinjku, Kulin, Gunaikurnai, Hawaiian, Māori and Sami traditions). Written in Cyrius, compiled by the Cyrius compiler 6.7.18+.
+**503 archetypes across 41 traditions** (incl. the solar-year intercalary set, the 22 Tarot Major Arcana, the 64 I Ching hexagrams, and named-nation Inuit, Lakota, Haudenosaunee, Anishinaabe, Kunwinjku, Kulin, Gunaikurnai, Hawaiian, Māori and Sami traditions). Written in Cyrius, compiled by the Cyrius compiler 6.7.24+.
 
 ## Traditions
 
@@ -127,7 +127,7 @@ var closest = cross_tradition_match(norse_thor());
 
 # Top 5 most similar archetypes to any entity — a vec of *sim entries*, not
 # profiles: read each with sim_profile(e) and sim_score(e). Passing k <= 0
-# returns every profile, sorted.
+# returns every other profile, sorted.
 var top5 = similar_to(norse_thor(), 5);
 
 # Detect conflicting traits (delta strictly > 0.4)
@@ -182,8 +182,8 @@ Enneagram will not become a tradition with nine archetypes.
 A profile serializes to the JSON the Rust crate's serde wrote, field for field, with `"domain"`
 added last ([ADR-011](docs/architecture/adr/011-json-profile-codec.md)). The codec lives in its own
 bundle, so `dist/avatara.cyr` stays free of dependencies beyond sakshi. Fold `dist/avatara-json.cyr`
-instead (it is a superset), and declare bayan yourself: either the `bayan` stdlib module or bayan's
-`dist/bayan-json.cyr`, but not both.
+instead (it is a superset), and declare bayan yourself, 1.11.3 or later: either the `bayan` stdlib
+module or bayan's `dist/bayan-json.cyr`, but not both.
 
 ```cyrius
 include "avatara/dist/avatara-json.cyr"
@@ -210,15 +210,15 @@ avatara (this) — divine archetype profiles (503 entities, 41 traditions)
   +-> bhava — emotion/personality engine (archetype overlay)
   +-> joshua — NPC divine archetypes for games
   +-> kiran — game entities
-  +-> agnosai — agent personalities with theological depth
   +-> hadara — archetype-to-culture context
+  +-> sankhya — ancient sciences (the seven Saptarishi, as JSON)
 ```
 
 avatara produces plain f64/enum outputs. It does not depend on bhava — bhava consumes avatara's output through a bridge module.
 
 ## Build
 
-Requires the Cyrius compiler 6.7.18+ (pinned in `cyrius.cyml`).
+Requires the Cyrius compiler 6.7.24+ (pinned in `cyrius.cyml`).
 
 ```sh
 # Resolve dependencies
@@ -227,8 +227,8 @@ cyrius deps
 # Build and run the smoke test
 cyrius build src/main.cyr build/avatara && ./build/avatara
 
-# Run integration tests
-cyrius test tests/avatara.tcyr
+# Run the tests
+cyrius test tests/avatara.tcyr tests/json.tcyr tests/kept_scope.tcyr tests/kept_reset.tcyr tests/oom.tcyr
 
 # Run benchmarks
 cyrius build tests/avatara.bcyr build/bench && ./build/bench

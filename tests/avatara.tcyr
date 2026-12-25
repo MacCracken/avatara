@@ -74,7 +74,7 @@ fn main() {
     # PROF_SIZE is the ProfLayout constant; sizeof(Profile) is the struct itself.
     # Pinning only the former let a 41st field on struct Profile pass the suite
     # while every Profile_set_<41st> wrote 8 bytes past profile_new()'s
-    # xalloc(PROF_SIZE) -- the one and only allocation site (fixed 2.14.3).
+    # xalloc(PROF_SIZE) (fixed 2.14.3). _av_keep_profiles copies PROF_SIZE bytes too.
     assert_eq(sizeof(Profile), PROF_SIZE, "sizeof(Profile) == PROF_SIZE (no field added without updating ProfLayout)");
     assert_eq(sizeof(Profile), 320, "Profile is 320 bytes");
     var lp = alloc(PROF_SIZE);
@@ -996,4 +996,4 @@ fn main() {
 }
 
 var rc = main();
-syscall(60, rc);
+syscall(SYS_EXIT, rc);

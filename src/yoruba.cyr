@@ -645,7 +645,7 @@ var yoruba_init_done = 0;
 
 fn all_yoruba() {
     if (yoruba_init_done == 0) {
-        yoruba_vec = vec_new();
+        yoruba_vec = _av_vec_new();
         vec_push(yoruba_vec, yoruba_olodumare());
         vec_push(yoruba_vec, yoruba_obatala());
         vec_push(yoruba_vec, yoruba_ogun());
@@ -660,6 +660,7 @@ fn all_yoruba() {
         vec_push(yoruba_vec, yoruba_ochosi());
         vec_push(yoruba_vec, yoruba_nana_buruku());
         vec_push(yoruba_vec, yoruba_yewa());
+        yoruba_vec = _av_keep_profiles(yoruba_vec);
         yoruba_init_done = 1;
     }
     return yoruba_vec;

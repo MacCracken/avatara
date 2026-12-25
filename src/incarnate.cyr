@@ -2402,7 +2402,7 @@ var incarnate_hindu_init_done = 0;
 
 fn all_incarnate_hindu() {
     if (incarnate_hindu_init_done == 0) {
-        incarnate_hindu_vec = vec_new();
+        incarnate_hindu_vec = _av_vec_new();
         vec_push(incarnate_hindu_vec, incarnate_hindu_ramakrishna());
         vec_push(incarnate_hindu_vec, incarnate_hindu_ramana_maharshi());
         vec_push(incarnate_hindu_vec, incarnate_hindu_anandamayi_ma());
@@ -2416,6 +2416,7 @@ fn all_incarnate_hindu() {
         vec_push(incarnate_hindu_vec, incarnate_hindu_shankaracharya());
         vec_push(incarnate_hindu_vec, incarnate_hindu_shirdi_sai_baba());
         vec_push(incarnate_hindu_vec, incarnate_hindu_neem_karoli_baba());
+        incarnate_hindu_vec = _av_keep_profiles(incarnate_hindu_vec);
         incarnate_hindu_init_done = 1;
     }
     return incarnate_hindu_vec;
@@ -2426,7 +2427,7 @@ var incarnate_buddhist_init_done = 0;
 
 fn all_incarnate_buddhist() {
     if (incarnate_buddhist_init_done == 0) {
-        incarnate_buddhist_vec = vec_new();
+        incarnate_buddhist_vec = _av_vec_new();
         vec_push(incarnate_buddhist_vec, incarnate_buddhist_dalai_lama());
         vec_push(incarnate_buddhist_vec, incarnate_buddhist_karmapa());
         vec_push(incarnate_buddhist_vec, incarnate_buddhist_padmasambhava());
@@ -2437,6 +2438,7 @@ fn all_incarnate_buddhist() {
         vec_push(incarnate_buddhist_vec, incarnate_buddhist_machig_labdron());
         vec_push(incarnate_buddhist_vec, incarnate_buddhist_nagarjuna());
         vec_push(incarnate_buddhist_vec, incarnate_buddhist_tsongkhapa());
+        incarnate_buddhist_vec = _av_keep_profiles(incarnate_buddhist_vec);
         incarnate_buddhist_init_done = 1;
     }
     return incarnate_buddhist_vec;
@@ -2447,7 +2449,7 @@ var incarnate_mystic_init_done = 0;
 
 fn all_incarnate_mystic() {
     if (incarnate_mystic_init_done == 0) {
-        incarnate_mystic_vec = vec_new();
+        incarnate_mystic_vec = _av_vec_new();
         vec_push(incarnate_mystic_vec, incarnate_mystic_rumi());
         vec_push(incarnate_mystic_vec, incarnate_mystic_meister_eckhart());
         vec_push(incarnate_mystic_vec, incarnate_mystic_hildegard());
@@ -2465,6 +2467,7 @@ fn all_incarnate_mystic() {
         vec_push(incarnate_mystic_vec, incarnate_mystic_thomas_merton());
         vec_push(incarnate_mystic_vec, incarnate_mystic_attar());
         vec_push(incarnate_mystic_vec, incarnate_mystic_al_ghazali());
+        incarnate_mystic_vec = _av_keep_profiles(incarnate_mystic_vec);
         incarnate_mystic_init_done = 1;
     }
     return incarnate_mystic_vec;
@@ -2475,12 +2478,13 @@ var incarnate_taoist_init_done = 0;
 
 fn all_incarnate_taoist() {
     if (incarnate_taoist_init_done == 0) {
-        incarnate_taoist_vec = vec_new();
+        incarnate_taoist_vec = _av_vec_new();
         vec_push(incarnate_taoist_vec, incarnate_taoist_zhang_daoling());
         vec_push(incarnate_taoist_vec, incarnate_taoist_ge_hong());
         vec_push(incarnate_taoist_vec, incarnate_taoist_wang_chongyang());
         vec_push(incarnate_taoist_vec, incarnate_taoist_sun_buer());
         vec_push(incarnate_taoist_vec, incarnate_taoist_zhuangzi());
+        incarnate_taoist_vec = _av_keep_profiles(incarnate_taoist_vec);
         incarnate_taoist_init_done = 1;
     }
     return incarnate_taoist_vec;
@@ -2491,11 +2495,12 @@ var incarnate_indigenous_init_done = 0;
 
 fn all_incarnate_indigenous() {
     if (incarnate_indigenous_init_done == 0) {
-        incarnate_indigenous_vec = vec_new();
+        incarnate_indigenous_vec = _av_vec_new();
         vec_push(incarnate_indigenous_vec, incarnate_indigenous_white_buffalo_calf_woman());
         vec_push(incarnate_indigenous_vec, incarnate_indigenous_quanah_parker());
         vec_push(incarnate_indigenous_vec, incarnate_indigenous_deganawidah());
         vec_push(incarnate_indigenous_vec, incarnate_indigenous_wovoka());
+        incarnate_indigenous_vec = _av_keep_profiles(incarnate_indigenous_vec);
         incarnate_indigenous_init_done = 1;
     }
     return incarnate_indigenous_vec;
@@ -2506,7 +2511,7 @@ var incarnate_sage_init_done = 0;
 
 fn all_incarnate_sage() {
     if (incarnate_sage_init_done == 0) {
-        incarnate_sage_vec = vec_new();
+        incarnate_sage_vec = _av_vec_new();
         vec_push(incarnate_sage_vec, incarnate_sage_kashyapa());
         vec_push(incarnate_sage_vec, incarnate_sage_atri());
         vec_push(incarnate_sage_vec, incarnate_sage_vashishtha());
@@ -2514,6 +2519,7 @@ fn all_incarnate_sage() {
         vec_push(incarnate_sage_vec, incarnate_sage_gautama());
         vec_push(incarnate_sage_vec, incarnate_sage_jamadagni());
         vec_push(incarnate_sage_vec, incarnate_sage_bharadvaja());
+        incarnate_sage_vec = _av_keep_profiles(incarnate_sage_vec);
         incarnate_sage_init_done = 1;
     }
     return incarnate_sage_vec;
@@ -2535,13 +2541,14 @@ fn incarnate_append(dst, src) {
 # every profile a second time.
 fn all_incarnate() {
     if (incarnate_all_init_done == 0) {
-        incarnate_all_vec = vec_new();
+        incarnate_all_vec = _av_vec_new();
         incarnate_append(incarnate_all_vec, all_incarnate_hindu());
         incarnate_append(incarnate_all_vec, all_incarnate_buddhist());
         incarnate_append(incarnate_all_vec, all_incarnate_mystic());
         incarnate_append(incarnate_all_vec, all_incarnate_taoist());
         incarnate_append(incarnate_all_vec, all_incarnate_indigenous());
         incarnate_append(incarnate_all_vec, all_incarnate_sage());
+        incarnate_all_vec = _av_keep_vec(incarnate_all_vec);
         incarnate_all_init_done = 1;
     }
     return incarnate_all_vec;

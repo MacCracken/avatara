@@ -4,7 +4,7 @@ version = "${file:VERSION}"
 description = "Avatara — divine archetype engine: theological and mythological personality mapping across traditions"
 license = "GPL-3.0-only"
 language = "cyrius"
-cyrius = "6.7.18"
+cyrius = "6.7.24"
 repository = "https://github.com/MacCracken/avatara"
 
 [build]
@@ -16,7 +16,7 @@ output = "build/avatara"
 #   cyrius distlib       → dist/avatara.cyr       (the engine; never calls bayan)
 #   cyrius distlib json  → dist/avatara-json.cyr  (the engine + src/json.cyr)
 [lib]
-# The bundle consumers (bhava, joshua, kiran, agnosai, hadara, sankhya) include.
+# The bundle a consumer includes when it does not need JSON ([lib.json] is for one that does).
 # Order matches src/lib.cyr's include order; lib.cyr itself is listed last.
 modules = [
     "src/types.cyr",
@@ -75,7 +75,7 @@ modules = [
 #   - bayan's thin profile:
 #       [deps.bayan]
 #       git = "https://github.com/MacCracken/bayan.git"
-#       tag = "1.11.1"
+#       tag = "1.11.7"        # 1.11.3 is the oldest that src/json.cyr can use
 #       modules = ["dist/bayan-json.cyr"]
 # With neither, the build refuses, naming the bayan_json_* calls. The sidecar
 # (dist/avatara-json.deps) lists neither, because which one is the consumer's choice.
@@ -129,17 +129,18 @@ modules = [
 ]
 
 [deps]
-stdlib = ["syscalls", "string", "alloc", "str", "fmt", "vec", "math", "hashmap", "io", "args", "assert", "bench", "tagged", "result", "fnptr", "sakshi"]
+stdlib = ["syscalls", "string", "alloc", "str", "fmt", "vec", "math", "hashmap", "io", "args", "assert", "bench", "tagged", "result", "fnptr", "freelist", "sakshi"]
 
 # --- bayan: JSON for src/json.cyr only (ADR-011) ----------------------
-# The thin dist/bayan-json.cyr profile, NOT the "bayan" stdlib monolith: the
-# monolith carries ~353 KB of Unicode tables DCE cannot drop. Never list "bayan"
-# in [deps].stdlib as well — both files would be vendored and the JSON symbols
-# defined twice. The profile omits the short json_v_* aliases; src/json.cyr calls
-# the qualified bayan_json_v_* names, which both forms define.
+# The thin dist/bayan-json.cyr profile, NOT the "bayan" stdlib monolith: a small
+# program that encodes and decodes one profile is 260 KB larger with the monolith
+# (4 KB with CYRIUS_DCE=1). Never list "bayan" in [deps].stdlib as well — both files
+# would be vendored and the JSON symbols defined twice. The profile omits the short
+# json_v_* aliases; src/json.cyr calls the qualified bayan_json_v_* names, which both
+# forms define.
 #
-# The tag tracks the bayan the toolchain pin vendors (cyrius 6.7.18 → bayan
-# 1.11.1), the tag varna 2.5.2 takes for the same purpose.
+# The tag tracks the bayan the toolchain pin vendors (cyrius 6.7.24 → bayan
+# 1.11.7).
 #
 # Optional, on by default: [features] resolve from the ROOT manifest only, so
 # avatara's own builds, tests and benches get it and downstream consumers do not.
@@ -151,5 +152,5 @@ default = ["bayan"]
 [deps.bayan]
 optional = true
 git = "https://github.com/MacCracken/bayan.git"
-tag = "1.11.1"
+tag = "1.11.7"
 modules = ["dist/bayan-json.cyr"]

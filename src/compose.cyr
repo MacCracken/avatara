@@ -199,7 +199,7 @@ fn compose(weighted) {
     }
     var trad_buf = xalloc(trad_size);
     var trad_pos = 0;
-    var seen_trads = vec_new();
+    var seen_trads = _av_vec_new();
     first = 1;
     for (var i = 0; i < n; i += 1) {
         var entry = vec_get(weighted, i);

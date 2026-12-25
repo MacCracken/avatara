@@ -2297,7 +2297,7 @@ var iching_init_done = 0;
 
 fn all_iching() {
     if (iching_init_done == 0) {
-        iching_vec = vec_new();
+        iching_vec = _av_vec_new();
         vec_push(iching_vec, iching_hex01()); vec_push(iching_vec, iching_hex02());
         vec_push(iching_vec, iching_hex03()); vec_push(iching_vec, iching_hex04());
         vec_push(iching_vec, iching_hex05()); vec_push(iching_vec, iching_hex06());
@@ -2330,6 +2330,7 @@ fn all_iching() {
         vec_push(iching_vec, iching_hex59()); vec_push(iching_vec, iching_hex60());
         vec_push(iching_vec, iching_hex61()); vec_push(iching_vec, iching_hex62());
         vec_push(iching_vec, iching_hex63()); vec_push(iching_vec, iching_hex64());
+        iching_vec = _av_keep_profiles(iching_vec);
         iching_init_done = 1;
     }
     return iching_vec;

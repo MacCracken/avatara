@@ -70,6 +70,12 @@ including removal.
   would add a parallel layer (e.g. `tarot_marseille_number(i)` and/or a variant attribution accessor)
   so a consumer can select the deck tradition appropriate to its use. No change to existing profiles,
   API, or the Tree-of-Life bridge.
+- **Duplicate keys and number text, as serde has them.** Two differences between the JSON codec and
+  serde that bayan can now close. `JSON_OPT_KEEP_DUPLICATES` would let the decoder answer a repeated
+  field with ``duplicate field `name` `` and ignore a repeat under a key the profile does not have, and
+  `bayan_f64_to_json_serde` writes `1e-6` and `1e+20` the way serde_json does. The first accepts
+  documents that are refused today and the second changes written text, for values no registered profile
+  holds, so both wait for a consumer that needs them.
 - **Further overlay systems.** The `OverlaySystem` registry takes a new family without touching any
   archetype, and the generic API enumerates it for free. Overlays are readings — plural, revisable,
   and allowed to disagree over the same figure — so this is the sanctioned home for any analytic grid
@@ -126,10 +132,3 @@ agnosai is not in this table: its agents' personalities shipped in its 2.7.0 on 
 > Consumers upgrading across a breaking release should read that release's entry in
 > [CHANGELOG.md](../../CHANGELOG.md), which carries the consumer note. They are not duplicated here —
 > a version-pinned note on a forward-looking page is stale the moment the next release lands.
-
-## Small corrections to make
-
-- `README.md` ("Relationship to AGNOS"), `CLAUDE.md` ("Consumers") and `docs/architecture/overview.md`
-  (the consumer box) list agnosai as a consumer. It does not use avatara.
-- `CLAUDE.md` ("Consumers") calls sankhya planned. It depends on avatara today, through
-  `dist/avatara-json.cyr`.

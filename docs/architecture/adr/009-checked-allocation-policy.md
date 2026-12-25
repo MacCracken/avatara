@@ -3,6 +3,16 @@
 **Status**: Accepted
 **Date**: 2026-06-03 (v2.5.4)
 
+> **Extended (2.17.1, 2026-12-24).** What the library keeps between calls, the `all_*()` collections and
+> the history mappings, no longer stays where `xalloc` put it. It is copied to the freelist heap through
+> `_av_keep_alloc` (`src/types.cyr`), with the same abort on OOM. The ordinary heap is the caller's to take
+> back, with `alloc_reset()` or by ending an `alloc_push()` scope, and the library then read memory that had
+> been given to someone else.
+>
+> The 9 sites counted below were the raw `alloc()` calls. `vec_new()` answers `0` on OOM as well, and 78
+> places in the library took it unchecked until 2.17.1; they call `_av_vec_new` now. The policy itself
+> lies in one function, `_av_oom`, which every checked form calls, and `tests/oom.tcyr` holds it.
+
 ## Context
 
 A v2.5.4 security/hardening audit (with CVE/0day web research) found avatara has no network, file, or untrusted-deserialization attack surface, and no public CVEs exist for its stack (Cyrius/AGNOS/sakshi are an internal ecosystem). The one real weakness class was **CWE-690 — Unchecked Return Value to NULL Pointer Dereference**: the stdlib `alloc()` returns `0` on OOM / invalid size (it does not abort), and avatara had 9 sites that `store64`/`store8`/`memcpy` into an `alloc()` result without a NULL check. Under memory exhaustion this is a near-NULL write — undefined behavior (a crash, and worse in some environments), not a defined failure.

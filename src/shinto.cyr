@@ -627,7 +627,7 @@ var shinto_init_done = 0;
 
 fn all_shinto() {
     if (shinto_init_done == 0) {
-        shinto_vec = vec_new();
+        shinto_vec = _av_vec_new();
         vec_push(shinto_vec, shinto_amaterasu());
         vec_push(shinto_vec, shinto_susanoo());
         vec_push(shinto_vec, shinto_tsukuyomi());
@@ -643,6 +643,7 @@ fn all_shinto() {
         vec_push(shinto_vec, shinto_okuninushi());
         vec_push(shinto_vec, shinto_izanagi());
         vec_push(shinto_vec, shinto_izanami());
+        shinto_vec = _av_keep_profiles(shinto_vec);
         shinto_init_done = 1;
     }
     return shinto_vec;

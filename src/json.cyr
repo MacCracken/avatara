@@ -50,8 +50,6 @@
 #     serde_json's message), so a decoded profile always re-encodes to valid JSON.
 #   - A non-finite f64 is written as null (serde_json does the same) and null does
 #     not read back as f64 (nor does it in serde). Registered profiles carry none.
-#   - `-0` reads as +0.0 where serde_json reads -0.0: bayan's tree stores it as the
-#     integer 0. avatara itself writes -0.0 as "-0.0", which round-trips exactly.
 #   - Stricter than serde in two forms nobody writes, as sankhya's decoders are:
 #     a struct given as an array of its fields (serde's derive accepts one) is
 #     "invalid type: sequence, expected struct ...", and a unit variant given in
@@ -64,9 +62,16 @@
 # Number TEXT can differ for values no profile holds: ryu writes 1e-6 and 1e+20
 # where Grisu2 writes 0.000001 and 100000000000000000000.0, the same bits either way.
 # Text-level refusals are bayan's and come first: a duplicate key ("duplicate key",
-# where serde says "duplicate field `name`"), an integer beyond i64, and syntax
-# errors in bayan's words. The decoder's own duplicate check covers trees built by
-# hand with bayan_json_v_obj_set, which can hold one.
+# where serde says "duplicate field `name`", and ignores one inside a key it does not
+# know), and syntax errors in bayan's words. The decoder's own duplicate check covers
+# trees built by hand with bayan_json_v_obj_set, which can hold one.
+#
+# A number reads as the nearest f64, `-0` as negative zero, and an integer past i64 is a
+# number too, as in serde_json. serde_json itself, unless it is built with its
+# float_roundtrip feature, reads some long decimals and integers past u64 one or two units
+# in the last place away from the nearest. This needs bayan 1.11.3 or later: 1.11.2 brought
+# the unsigned integer node and 1.11.3 the option to keep a number that overflows f64 in
+# the tree.
 #
 # In dist/avatara-json.cyr only, the one bundle that calls bayan: cyrius.cyml
 # [lib.json]. dist/avatara.cyr never sees this file, and src/lib.cyr does not
@@ -324,22 +329,14 @@ fn _avj_enum_get(p, e) {
 # stdlib constructor returns 0, and every str_builder_add* would then write to it.
 fn _avj_sb_new() {
     var sb = str_builder_new();
-    if (sb == 0) {
-        var msg = "avatara: fatal — heap allocation failed (out of memory)\n";
-        syscall(SYS_WRITE, 2, msg, strlen(msg));
-        syscall(SYS_EXIT, 134);
-    }
+    if (sb == 0) { _av_oom(); }
     return sb;
 }
 
 # The builder's text as a fresh Str, under the same OOM policy.
 fn _avj_sb_build(sb) {
     var s = str_builder_build(sb);
-    if (s == 0) {
-        var msg = "avatara: fatal — heap allocation failed (out of memory)\n";
-        syscall(SYS_WRITE, 2, msg, strlen(msg));
-        syscall(SYS_EXIT, 134);
-    }
+    if (s == 0) { _av_oom(); }
     return s;
 }
 
@@ -427,6 +424,14 @@ fn _avj_unexpected(sb, v) {
         str_builder_add_cstr(sb, "integer `");
         str_builder_add_int(sb, bayan_json_v_int(v));
         str_builder_putc(sb, '`');
+    } elif (bayan_json_v_is_uint(v) == 1) {
+        # Past i64::MAX, which str_builder_add_int would print as a negative number.
+        var u = bayan_json_v_uint(v);
+        var tens = (u >> 1) / 5;
+        str_builder_add_cstr(sb, "integer `");
+        str_builder_add_int(sb, tens);
+        str_builder_putc(sb, '0' + (u - tens * 10));
+        str_builder_putc(sb, '`');
     } elif (bayan_json_v_is_float(v) == 1) {
         str_builder_add_cstr(sb, "floating point `");
         _avj_write_f64(sb, bayan_json_v_float(v));
@@ -442,8 +447,15 @@ fn _avj_unexpected(sb, v) {
     return 0;
 }
 
-# Err "invalid type: <what v is>, expected <expected>".
+# 1 for a number whose magnitude overflows f64 (1e400). JSON cannot spell an infinity,
+# so a non-finite number in a parsed tree is always one of these. bayan gives 0.0 for a
+# node that is no number at all.
+fn _avj_overflowed(v) { return ((bayan_json_v_float(v) >> 52) & 0x7FF) == 0x7FF; }
+
+# Err "invalid type: <what v is>, expected <expected>", or for a number that overflows
+# f64 "number out of range": serde_json reads the number before it looks at the type.
 fn _avj_invalid_type(v, expected) {
+    if (_avj_overflowed(v) == 1) { return _avj_fail_cstr("number out of range"); }
     var sb = _avj_sb_new();
     str_builder_add_cstr(sb, "invalid type: ");
     _avj_unexpected(sb, v);
@@ -609,17 +621,13 @@ fn _avj_first_missing(seen, n) {
     return 0 - 1;
 }
 
-# Ok(f64 bits) for a JSON number (an integer converts, as serde accepts one), else
-# Err "invalid type: ..., expected f64". null is an Err, as in serde. A number
-# whose magnitude overflows f64 (1e400) is Err "number out of range", serde_json's
-# words: bayan reads it as +/-Inf, which the writer could only put back as null.
+# Ok(f64 bits) for a JSON number (an integer converts to the nearest f64, as serde
+# accepts one), else Err "invalid type: ..., expected f64". null is an Err, as in serde.
+# A number whose magnitude overflows f64 (1e400) is Err "number out of range",
+# serde_json's words: the writer could only put it back as null.
 fn _avj_read_f64(v) {
-    if (bayan_json_v_is_float(v) == 1) {
-        var bits = bayan_json_v_float(v);
-        if (((bits >> 52) & 0x7FF) == 0x7FF) { return _avj_fail_cstr("number out of range"); }
-        return Ok(bits);
-    }
-    if (bayan_json_v_is_int(v) == 1) { return Ok(f64_from(bayan_json_v_int(v))); }
+    var number = bayan_json_v_is_float(v) == 1 || bayan_json_v_is_int(v) == 1 || bayan_json_v_is_uint(v) == 1;
+    if (number && _avj_overflowed(v) == 0) { return Ok(bayan_json_v_float(v)); }
     return _avj_invalid_type(v, "f64");
 }
 
@@ -758,10 +766,11 @@ fn profile_from_json(node) {
 
 # --- text --------------------------------------------------------------------
 
-# Scan `n` bytes of JSON text for what bayan's parser does not refuse and serde_json
-# does: bytes that are not UTF-8 (anywhere), and a raw control byte inside a string
-# (RFC 8259). Returns 0 when clean, else 1 (control byte) or 2 (not UTF-8) with the
-# offending byte's offset stored at `at`.
+# Scan `n` bytes of JSON text for bytes that are not UTF-8 (anywhere) and for a raw
+# control byte inside a string (RFC 8259), so that both are refused in serde_json's
+# words. bayan's parser refuses them too since 1.11.2, in its own. Returns 0 when
+# clean, else 1 (control byte) or 2 (not UTF-8) with the offending byte's offset stored
+# at `at`.
 fn _avj_text_check(text, n, at) {
     var in_str = 0;
     var i = 0;
@@ -817,6 +826,11 @@ fn _avj_fail_at(msg, text, pos) {
     return _avj_fail(sb);
 }
 
+# bayan's JSON_OPT_KEEP_OUT_OF_RANGE by value: the bundle is checked without bayan in
+# scope, where an unknown constant stops the build and an unknown function does not.
+# tests/json.tcyr holds the two equal.
+enum AvjParse { AVJ_KEEP_OUT_OF_RANGE = 2; }
+
 # Parse `len` bytes of JSON text at `buf` and decode it as profile_from_json does.
 # Same Result shape. Text errors carry " at line L column C": bytes that are not
 # UTF-8 ("invalid unicode code point") and a raw control byte in a string
@@ -838,7 +852,9 @@ fn profile_from_json_text(buf, len) {
     if (bayan_json_parse_state_size() > 64) {
         return _avj_fail_cstr("bayan parser state outgrew avatara's reservation");
     }
-    var node = bayan_json_v_parse_ctx(&ps, buf, len);
+    # A number that overflows f64 is kept in the tree, so that it is refused only in a
+    # field the profile has. serde_json does not look at one in a key it ignores.
+    var node = bayan_json_v_parse_opts(&ps, buf, len, AVJ_KEEP_OUT_OF_RANGE, 0);
     if (node == 0) { return _avj_fail_at(bayan_json_state_error(&ps), buf, bayan_json_state_error_pos(&ps)); }
     return profile_from_json(node);
 }

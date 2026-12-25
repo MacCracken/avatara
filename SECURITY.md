@@ -34,17 +34,28 @@ decodes (below).
 - **JSON input** (`profile_from_json` / `profile_from_json_text`, [ADR-011](docs/architecture/adr/011-json-profile-codec.md))
   is avatara's one deserialization surface. Nesting is capped at 128 by bayan's parser, and the
   decoder recurses two levels, no deeper. Strings holding U+0000, bytes that are not UTF-8, raw control
-  bytes in the text, and numbers that overflow f64 are all refused with an `Err`, never stored. Values
-  are not range-checked: run `validate_profile()` on a decoded profile before trusting its weights.
+  bytes in the text, and numbers that overflow f64 in a field of the profile are all refused with an
+  `Err`, never stored. Values are not range-checked: run `validate_profile()` on a decoded profile before
+  trusting its weights.
   The parse tree is heap-allocated in proportion to the input. If an oversized document exhausts the
   heap, bayan's parser reports it as a parse error, while avatara's own allocations abort
   ([ADR-009](docs/architecture/adr/009-checked-allocation-policy.md)). Bound the input size before
   decoding untrusted text.
-- **Allocation.** Every heap allocation avatara itself makes routes through the checked `xalloc(n)`,
-  which aborts on OOM rather than returning a null that would be dereferenced
-  ([ADR-009](docs/architecture/adr/009-checked-allocation-policy.md), CWE-690). This covers avatara's
-  own structures; allocations made inside the vendored Cyrius stdlib (`vec_new`, string builders) are
-  the stdlib's own and are not routed through `xalloc`.
+- **Allocation.** avatara checks every allocation it asks for, and one that is refused ends the process
+  with a diagnostic and status 134, rather than returning a null that would be dereferenced
+  ([ADR-009](docs/architecture/adr/009-checked-allocation-policy.md), CWE-690). `xalloc(n)` and
+  `_av_vec_new()` do so on the ordinary heap, `_av_keep_alloc` and `_av_keep_vec` on the freelist heap.
+  Growth inside the vendored Cyrius stdlib (`vec_push`, `str_builder_add`) is the stdlib's own; refused,
+  it ends the process too, with the stdlib's message and status 1. Up to 2.17.0 a refused `vec_new()` was
+  not checked, and the library wrote through the null. `tests/oom.tcyr` covers each of these: it refuses
+  the library's requests one at a time and looks at how the process ended.
+- **Memory the library keeps.** What it keeps between calls, the `all_*()` collections and the history
+  mappings, lies on the freelist heap, out of reach of a caller's `alloc_reset()` or `alloc_push()` scope.
+  Up to 2.17.0 it lay on the caller's heap, and either call left the library reading memory the program
+  had reused (CWE-416); `tests/kept_scope.tcyr` and `tests/kept_reset.tcyr` cover it. The vec an
+  `all_*()` call answers is the kept one, not a copy. A program that pushes onto it does so with
+  `vec_push_a(fl_allocator(), v, p)`: plain `vec_push()` moves a full vec to the ordinary heap or the open
+  scope, and the elements are lost when the program takes that memory back.
 - **NULL string fields.** `profile_new()` leaves a profile's five string fields NULL and
   `validate_profile()` validates field ranges rather than string presence, so every read of a profile
   string goes through `safe_strlen` / `safe_streq`. Seven public functions dereferenced NULL on a

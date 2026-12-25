@@ -554,11 +554,12 @@ var aboriginal_init_done = 0;
 
 fn all_aboriginal() {
     if (aboriginal_init_done == 0) {
-        aboriginal_vec = vec_new();
+        aboriginal_vec = _av_vec_new();
         vec_push(aboriginal_vec, abor_ngalyod());
         vec_push(aboriginal_vec, abor_bunjil());
         vec_push(aboriginal_vec, abor_waa());
         vec_push(aboriginal_vec, abor_tidilick());
+        aboriginal_vec = _av_keep_profiles(aboriginal_vec);
         aboriginal_init_done = 1;
     }
     return aboriginal_vec;

@@ -649,7 +649,7 @@ var archangel_init_done = 0;
 
 fn all_archangels() {
     if (archangel_init_done == 0) {
-        archangel_vec = vec_new();
+        archangel_vec = _av_vec_new();
         vec_push(archangel_vec, angelic_michael());
         vec_push(archangel_vec, angelic_gabriel());
         vec_push(archangel_vec, angelic_raphael());
@@ -657,6 +657,7 @@ fn all_archangels() {
         vec_push(archangel_vec, angelic_chamuel());
         vec_push(archangel_vec, angelic_jophiel());
         vec_push(archangel_vec, angelic_zadkiel());
+        archangel_vec = _av_keep_profiles(archangel_vec);
         archangel_init_done = 1;
     }
     return archangel_vec;
@@ -667,7 +668,7 @@ var order_init_done = 0;
 
 fn all_angelic_orders() {
     if (order_init_done == 0) {
-        order_vec = vec_new();
+        order_vec = _av_vec_new();
         vec_push(order_vec, angelic_seraphim());
         vec_push(order_vec, angelic_cherubim());
         vec_push(order_vec, angelic_thrones());
@@ -677,6 +678,7 @@ fn all_angelic_orders() {
         vec_push(order_vec, angelic_principalities());
         vec_push(order_vec, angelic_archangels_order());
         vec_push(order_vec, angelic_angels_order());
+        order_vec = _av_keep_profiles(order_vec);
         order_init_done = 1;
     }
     return order_vec;
@@ -687,7 +689,7 @@ var angelic_init_done = 0;
 
 fn all_angelic() {
     if (angelic_init_done == 0) {
-        angelic_vec = vec_new();
+        angelic_vec = _av_vec_new();
         # Archangels
         vec_push(angelic_vec, angelic_michael());
         vec_push(angelic_vec, angelic_gabriel());
@@ -706,6 +708,7 @@ fn all_angelic() {
         vec_push(angelic_vec, angelic_principalities());
         vec_push(angelic_vec, angelic_archangels_order());
         vec_push(angelic_vec, angelic_angels_order());
+        angelic_vec = _av_keep_profiles(angelic_vec);
         angelic_init_done = 1;
     }
     return angelic_vec;

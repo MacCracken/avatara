@@ -633,7 +633,7 @@ var aztec_init_done = 0;
 
 fn all_aztec() {
     if (aztec_init_done == 0) {
-        aztec_vec = vec_new();
+        aztec_vec = _av_vec_new();
         vec_push(aztec_vec, aztec_quetzalcoatl());
         vec_push(aztec_vec, aztec_tezcatlipoca());
         vec_push(aztec_vec, aztec_huitzilopochtli());
@@ -648,6 +648,7 @@ fn all_aztec() {
         vec_push(aztec_vec, aztec_centeotl());
         vec_push(aztec_vec, aztec_ehecatl());
         vec_push(aztec_vec, aztec_ometeotl());
+        aztec_vec = _av_keep_profiles(aztec_vec);
         aztec_init_done = 1;
     }
     return aztec_vec;

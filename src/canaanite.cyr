@@ -178,11 +178,12 @@ var canaanite_init_done = 0;
 
 fn all_canaanite() {
     if (canaanite_init_done == 0) {
-        canaanite_vec = vec_new();
+        canaanite_vec = _av_vec_new();
         vec_push(canaanite_vec, canaanite_el());
         vec_push(canaanite_vec, canaanite_baal());
         vec_push(canaanite_vec, canaanite_asherah());
         vec_push(canaanite_vec, canaanite_anat());
+        canaanite_vec = _av_keep_profiles(canaanite_vec);
         canaanite_init_done = 1;
     }
     return canaanite_vec;
